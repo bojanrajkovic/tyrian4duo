@@ -357,6 +357,17 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 	}
 }
 
+// What the latest tick's read of the drag left for the pictures shown until
+// the next one: how far it moved the ship, how much farther the ship can go in
+// each direction, and when it was, in SDL's milliseconds.
+static SDL_Point taken, room_min, room_max;
+static Uint32 taken_at;
+
+// The farthest the ship is drawn from where the game has it, in game pixels.
+// The game's ship catches up at MAX_DRAG a tick, and its shots and hits are
+// worked out from there.
+enum { MAX_LEAD = 2 * MAX_DRAG };
+
 static int take_drag(float *pending, int min, int max)
 {
 	const int wanted = SDL_clamp((int)*pending, -MAX_DRAG, MAX_DRAG);
@@ -406,6 +417,40 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 
 	*dx = take_drag(&pending_x, min_x, max_x);
 	*dy = take_drag(&pending_y, min_y, max_y);
+
+	taken = (SDL_Point){ *dx, *dy };
+	room_min = (SDL_Point){ min_x - *dx, min_y - *dy };
+	room_max = (SDL_Point){ max_x - *dx, max_y - *dy };
+	taken_at = SDL_GetTicks();
+}
+
+void ios_touch_lead(float *ahead_x, float *ahead_y, float *moved_x, float *moved_y)
+{
+	*ahead_x = *ahead_y = *moved_x = *moved_y = 0;
+
+	// With no tick reading the drag, the ship isn't the finger's to move: the
+	// level is paused or ending, or the ship is gone.
+	if (!mouseRelativeEnabled || SDL_GetTicks() - taken_at > 150)
+		return;
+
+	float dx = 0, dy = 0;
+
+	int output_w, output_h;
+	float x, y;
+	const unsigned int short_reads = finger_short_reads;
+	if (dragging && finger_position(drag_finger, CACurrentMediaTime(), &x, &y) &&
+	    SDL_GetRendererOutputSize(SDL_GetRenderer(main_window), &output_w, &output_h) == 0)
+	{
+		dx = x * output_w - drag_x;
+		dy = y * output_h - drag_y;
+		scaleWindowDistanceToScreen(&dx, &dy);
+	}
+	finger_short_reads = short_reads;  // this read is meant to get the newest position
+
+	*ahead_x = SDL_clamp(pending_x + dx, SDL_max(room_min.x, -MAX_LEAD), SDL_min(room_max.x, MAX_LEAD));
+	*ahead_y = SDL_clamp(pending_y + dy, SDL_max(room_min.y, -MAX_LEAD), SDL_min(room_max.y, MAX_LEAD));
+	*moved_x = taken.x;
+	*moved_y = taken.y;
 }
 
 // What a button shows in a level: the icon of the item it works, from one of

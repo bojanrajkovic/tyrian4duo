@@ -48,6 +48,10 @@
 #include "vga256d.h"
 #include "video.h"
 
+#ifdef __IPHONEOS__
+#include "ios.h"
+#endif
+
 #include <assert.h>
 #include <ctype.h>
 #include <math.h>
@@ -172,6 +176,18 @@ static bool show_frames_until_next_tick(void)
 			shown_length = tick_length;
 			return true;
 		}
+
+#ifdef __IPHONEOS__
+		// A tick reads the finger a little in the past, and the pictures
+		// until the next tick lead up to what it drew. Drawn like that, the
+		// ship trails the finger by about a tick and a half. So the ship
+		// alone is drawn where the finger is now.
+		float ahead_x, ahead_y, moved_x, moved_y;
+		ios_touch_lead(&ahead_x, &ahead_y, &moved_x, &moved_y);
+
+		const int flip = smoothies[9-1] ? -1 : 1;  // this filter shows the playfield upside down
+		interp_lead(ahead_x, flip * ahead_y, moved_x, flip * moved_y);
+#endif
 
 		SDL_Surface *const playfield = interp_render(1 - (tick_shown - frame_time) / shown_length);
 		show_playfield(playfield != NULL ? playfield : game_screen);

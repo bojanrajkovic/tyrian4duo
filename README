@@ -50,7 +50,10 @@ tap              -- choose a menu item (twice in the shop: select, then confirm)
 touch and hold   -- on the title screen, bring up the keyboard to type a code;
                     Return puts it away
 drag anywhere    -- move the ship by the distance the finger moves; the main
-                    weapons fire while the finger is down
+                    weapons fire while the finger is down. The ship is drawn
+                    under the finger at once, and the game's own position for
+                    it, where shots start and hits land, follows within about
+                    a twentieth of a second.
 MENU button      -- in-game menu (Esc)
 LEFT, RIGHT      -- fire the left or right sidekick; each button shows the
                     sidekick in that slot

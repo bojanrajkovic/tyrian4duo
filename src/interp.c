@@ -150,6 +150,16 @@ static int whole_pixel(float position)
 	return (int)floorf(position + 0.5f);
 }
 
+static float lead_ahead_x, lead_ahead_y, lead_moved_x, lead_moved_y;
+
+void interp_lead(float ahead_x, float ahead_y, float moved_x, float moved_y)
+{
+	lead_ahead_x = ahead_x;
+	lead_ahead_y = ahead_y;
+	lead_moved_x = moved_x;
+	lead_moved_y = moved_y;
+}
+
 static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
 {
 	const Sprite2_array sprite2s = { .data = (Uint8 *)drawing->data, .size = drawing->a };
@@ -242,12 +252,22 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 		}
 
 		float exact_x = x + drawing->fraction;
+		float back_y = 0;
+
+		// The first player's ship and what's drawn with it.
+		const bool led = drawing->owner == (Uint32)INTERP_PLAYER << 16;
 
 		const Drawing *match = drawing->owner != 0 ? find_match(before, drawing) : NULL;
 		if (match != NULL)
 		{
 			float moved_x = exact_x - (match->x + match->fraction);
-			int moved_y = y - match->y;
+			float moved_y = y - match->y;
+
+			if (led)
+			{
+				moved_x -= lead_moved_x;
+				moved_y -= lead_moved_y;
+			}
 
 			if ((drawing->op == INTERP_OP_BG_ROW || drawing->op == INTERP_OP_BG_ROW_BLEND) &&
 			    (match->op == INTERP_OP_BG_ROW || match->op == INTERP_OP_BG_ROW_BLEND))
@@ -263,14 +283,20 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 				moved_y -= rows * 28;
 			}
 
-			if (fabsf(moved_x) <= (float)MAX_SHIFT && abs(moved_y) <= MAX_SHIFT)
+			if (fabsf(moved_x) <= (float)MAX_SHIFT && fabsf(moved_y) <= (float)MAX_SHIFT)
 			{
 				exact_x -= moved_x * back;
-				y -= whole_pixel(moved_y * back);
+				back_y = moved_y * back;
 			}
 		}
 
-		draw(drawing, whole_pixel(exact_x), y, surfaces[drawing->surface]);
+		if (led)
+		{
+			exact_x += lead_ahead_x;
+			back_y -= lead_ahead_y;
+		}
+
+		draw(drawing, whole_pixel(exact_x), y - whole_pixel(back_y), surfaces[drawing->surface]);
 	}
 }
 
