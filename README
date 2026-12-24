@@ -35,6 +35,9 @@ Documents folder.
 To run on a device, set DEVELOPMENT_TEAM in ios/project.yml to your own team
 and run xcodegen again.
 
+The iOS app has no Graphics menu and no software scalers: the renderer enlarges
+the picture to fit the window at 4:3. ios/make-icon.py draws the app icon.
+
 == Touch Controls (iOS) ========================================================
 
 tap              -- choose a menu item (twice in the shop: select, then confirm)
@@ -43,6 +46,10 @@ drag anywhere    -- move the ship by the distance the finger moves; the main
 menu button      -- in-game menu (Esc)
 arrow buttons    -- fire left/right sidekick
 up/down button   -- toggle rear weapon mode
+
+A level pauses when the app leaves the foreground; tap to carry on. The screen
+keyboard appears only when the game asks for a name, and goes away when that
+dialog closes.
 
 The app runs in any orientation and window size. In a tall window, a level
 shows the playfield at the window's full width with the status panel under it.

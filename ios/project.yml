@@ -15,6 +15,7 @@ targets:
           - video_scale_hqNx.c  # the renderer enlarges the picture
       - path: scene.m
       - path: touch.c
+      - path: Assets.xcassets
       - path: ../data
         type: folder
         buildPhase: resources
@@ -49,6 +50,7 @@ targets:
           - NDEBUG
           - TYRIAN_DIR=\"data\"
         PRODUCT_BUNDLE_IDENTIFIER: com.coderinserepeat.opentyrian2000
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         DEVELOPMENT_TEAM: FP2BC7CW97
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"
