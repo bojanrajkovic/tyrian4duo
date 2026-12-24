@@ -184,7 +184,11 @@ float ios_fit_window(SDL_Window *window, float *top, float *left, float *bottom,
 	// screen or turned the other way, and the view keeps that error when the
 	// scene is resized.
 	if (view.superview != nil && !CGRectEqualToRect(view.frame, view.superview.bounds))
+	{
+		SDL_Log("view was %gx%g in a %gx%g window", view.frame.size.width, view.frame.size.height,
+		        view.superview.bounds.size.width, view.superview.bounds.size.height);
 		view.frame = view.superview.bounds;
+	}
 
 	const UIEdgeInsets insets = uiwindow.safeAreaInsets;
 	*top = insets.top;

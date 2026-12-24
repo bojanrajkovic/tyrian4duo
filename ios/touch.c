@@ -79,6 +79,17 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 	const float scale = ios_fit_window(main_window, &top, &left, &bottom, &right, &keyboard);
 	const SDL_FRect safe = { left * scale, top * scale, output_w - (left + right) * scale, output_h - (top + bottom) * scale };
 
+	// What the layout depends on changes rarely: a rotation, a fold, the
+	// keyboard. A line for each change shows what the system did and when.
+	static float logged[8];
+	const float inputs[8] = { output_w, output_h, top, left, bottom, right, keyboard, mouseRelativeEnabled };
+	if (memcmp(logged, inputs, sizeof(logged)) != 0)
+	{
+		memcpy(logged, inputs, sizeof(logged));
+		SDL_Log("layout at %u ms: %dx%d pixels, %g pixels a point, edges %g %g %g %g, keyboard %g, in a level %d",
+		        (unsigned)SDL_GetTicks(), output_w, output_h, scale, top, left, bottom, right, keyboard, mouseRelativeEnabled);
+	}
+
 	const float size = 64 * scale, gap = 12 * scale;
 
 	buttons_overlap_picture = true;
