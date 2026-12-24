@@ -145,6 +145,10 @@ void JE_barBright(SDL_Surface *surface, int a, int b, int c, int d) /* x1, y1, x
 				vga[i + j] = al + ah;
 			}
 		}
+
+		// These pixels aren't recorded as a drawing. Pick them up before
+		// anything is drawn over them.
+		interp_sync();
 	}
 	else
 	{

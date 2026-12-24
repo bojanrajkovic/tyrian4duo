@@ -115,8 +115,10 @@ static const Drawing *find_match(const Tick *tick, const Drawing *drawing)
 	for (unsigned int slot = match_slot(drawing->owner, drawing->ordinal); tick->match[slot] != 0; slot = (slot + 1) & (MATCH_SLOTS - 1))
 	{
 		const Drawing *candidate = &tick->drawings[tick->match[slot] - 1];
+		// The drawing calls may differ: an enemy that's hit is drawn with
+		// another one for a tick.
 		if (candidate->owner == drawing->owner && candidate->ordinal == drawing->ordinal)
-			return candidate->op == drawing->op ? candidate : NULL;
+			return candidate;
 	}
 	return NULL;
 }
@@ -234,7 +236,8 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 		{
 			int moved_x = x - match->x, moved_y = y - match->y;
 
-			if (drawing->op == INTERP_OP_BG_ROW || drawing->op == INTERP_OP_BG_ROW_BLEND)
+			if ((drawing->op == INTERP_OP_BG_ROW || drawing->op == INTERP_OP_BG_ROW_BLEND) &&
+			    (match->op == INTERP_OP_BG_ROW || match->op == INTERP_OP_BG_ROW_BLEND))
 			{
 				// A background row starts at a different map tile once the
 				// layer has scrolled past a whole tile. Tiles are 24x28.

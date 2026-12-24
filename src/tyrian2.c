@@ -145,8 +145,11 @@ static void show_playfield(SDL_Surface *playfield)
 static bool show_frames_until_next_tick(void)
 {
 	static double tick_shown;      // when the display shows the last tick's picture in full
+	static double shown_length;    // how long the display takes to get there from the tick before
 	static double frame_time = 0;  // a refresh that was waited for but not drawn yet
 
+	// The next tick's length. It can differ from the last one's: the slow
+	// game speed alternates between two lengths.
 	const double tick_length = delayTime(frameCountMax) / 1000.0;
 
 	for (; ; )
@@ -157,16 +160,20 @@ static bool show_frames_until_next_tick(void)
 		// Start a new schedule at the first tick, and when ticks have fallen
 		// behind the display, as they do after a pause.
 		if (frame_time > tick_shown + tick_length)
+		{
 			tick_shown = frame_time + tick_length;
+			shown_length = tick_length;
+		}
 
 		if (frame_time >= tick_shown)
 		{
 			// This refresh belongs to the next tick, which has to run first.
 			tick_shown += tick_length;
+			shown_length = tick_length;
 			return true;
 		}
 
-		SDL_Surface *const playfield = interp_render(1 - (tick_shown - frame_time) / tick_length);
+		SDL_Surface *const playfield = interp_render(1 - (tick_shown - frame_time) / shown_length);
 		show_playfield(playfield != NULL ? playfield : game_screen);
 		frame_time = 0;
 	}
@@ -1312,7 +1319,11 @@ level_loop:
 	if (isNetworkGame && reallyEndLevel)
 		goto start_level;
 
+	// Only iOS knows when its display refreshes (see video_wait_frame), so
+	// only it shows in-between frames, which is what the recording is for.
+#ifdef __IPHONEOS__
 	interp_begin_tick();
+#endif
 
 	/* SMOOTHIES! */
 	JE_checkSmoothies();

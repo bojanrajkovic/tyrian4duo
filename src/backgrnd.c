@@ -59,6 +59,10 @@ void JE_darkenBackground(JE_word neat)  /* wild detail level */
 		}
 		s += VGAScreen->pitch - 264;
 	}
+
+	// These pixels aren't recorded as a drawing. Pick them up before
+	// anything is drawn over them.
+	interp_sync();
 }
 
 void blit_background_row(SDL_Surface *surface, int x, int y, Uint8 **map)
