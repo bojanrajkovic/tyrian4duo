@@ -18,6 +18,7 @@
  */
 #include "video.h"
 
+#include "interp.h"
 #include "keyboard.h"
 #include "opentyr.h"
 #include "palette.h"
@@ -326,12 +327,24 @@ bool set_scaling_mode_by_name(const char *name)
 
 void JE_clr256(SDL_Surface *screen)
 {
+	interp_record(INTERP_OP_CLEAR, screen, 0, 0, NULL, 0, 0, 0);
+
 	SDL_FillRect(screen, NULL, 0);
 }
 
 void JE_showVGA(void) 
 { 
 	scale_and_flip(VGAScreen); 
+}
+
+bool video_wait_frame(double *time)
+{
+#ifdef __IPHONEOS__
+	return ios_wait_frame(time);
+#else
+	(void)time;
+	return false;
+#endif
 }
 
 static void calc_dst_render_rect(SDL_Surface *const src_surface, SDL_Rect *const dst_rect)

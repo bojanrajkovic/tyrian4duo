@@ -48,6 +48,7 @@ void draw_background_2_blend(SDL_Surface *surface);
 void draw_background_3(SDL_Surface *surface);
 
 void JE_filterScreen(JE_shortint col, JE_shortint generic_int);
+void filter_screen(SDL_Surface *surface, int hue, int brightness);
 
 void JE_checkSmoothies(void);
 void lava_filter(SDL_Surface *dst, SDL_Surface *src);

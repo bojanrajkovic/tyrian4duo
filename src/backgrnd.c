@@ -18,6 +18,7 @@
  */
 #include "backgrnd.h"
 
+#include "interp.h"
 #include "config.h"
 #include "mtrand.h"
 #include "opentyr.h"
@@ -62,6 +63,8 @@ void JE_darkenBackground(JE_word neat)  /* wild detail level */
 
 void blit_background_row(SDL_Surface *surface, int x, int y, Uint8 **map)
 {
+	interp_record(INTERP_OP_BG_ROW, surface, x, y, map, 0, 0, 0);
+
 	assert(surface->format->BitsPerPixel == 8);
 	
 	Uint8 *pixels = (Uint8 *)surface->pixels + (y * surface->pitch) + x,
@@ -108,6 +111,8 @@ void blit_background_row(SDL_Surface *surface, int x, int y, Uint8 **map)
 
 void blit_background_row_blend(SDL_Surface *surface, int x, int y, Uint8 **map)
 {
+	interp_record(INTERP_OP_BG_ROW_BLEND, surface, x, y, map, 0, 0, 0);
+
 	assert(surface->format->BitsPerPixel == 8);
 	
 	Uint8 *pixels = (Uint8 *)surface->pixels + (y * surface->pitch) + x,
@@ -154,16 +159,18 @@ void blit_background_row_blend(SDL_Surface *surface, int x, int y, Uint8 **map)
 
 void draw_background_1(SDL_Surface *surface)
 {
-	SDL_FillRect(surface, NULL, 0);
+	JE_clr256(surface);
 	
 	Uint8 **map = (Uint8 **)mapYPos + mapXbpPos - 12;
 	
 	for (int i = -1; i < 7; i++)
 	{
+		interp_owner(INTERP_BG1, i + 1);
 		blit_background_row(surface, mapXPos, (i * 28) + backPos, map);
 		
 		map += 14;
 	}
+	interp_owner(INTERP_NONE, 0);
 }
 
 void draw_background_2(SDL_Surface *surface)
@@ -180,10 +187,12 @@ void draw_background_2(SDL_Surface *surface)
 		
 		for (int i = -1; i < 7; i++)
 		{
+			interp_owner(INTERP_BG2, i + 1);
 			blit_background_row(surface, x, (i * 28) + backPos2, map);
 			
 			map += 14;
 		}
+		interp_owner(INTERP_NONE, 0);
 	}
 	
 	/*Set Movement of background*/
@@ -211,10 +220,12 @@ void draw_background_2_blend(SDL_Surface *surface)
 	
 	for (int i = -1; i < 7; i++)
 	{
+		interp_owner(INTERP_BG2, i + 1);
 		blit_background_row_blend(surface, mapX2Pos, (i * 28) + backPos2, map);
 		
 		map += 14;
 	}
+	interp_owner(INTERP_NONE, 0);
 	
 	/*Set Movement of background*/
 	if (--map2YDelay == 0)
@@ -248,17 +259,16 @@ void draw_background_3(SDL_Surface *surface)
 	
 	for (int i = -1; i < 7; i++)
 	{
+		interp_owner(INTERP_BG3, i + 1);
 		blit_background_row(surface, mapX3Pos, (i * 28) + backPos3, map);
 		
 		map += 15;
 	}
+	interp_owner(INTERP_NONE, 0);
 }
 
 void JE_filterScreen(JE_shortint col, JE_shortint int_)
 {
-	Uint8 *s = NULL; /* screen pointer, 8-bit specific */
-	int x, y;
-	unsigned int temp;
 	
 	if (filterFade)
 	{
@@ -276,38 +286,47 @@ void JE_filterScreen(JE_shortint col, JE_shortint int_)
 		}
 	}
 	
-	if (col != -99 && filtrationAvail)
+	filter_screen(VGAScreen,
+	              col != -99 && filtrationAvail ? col : -99,
+	              int_ != -99 && explosionTransparent ? int_ : -99);
+}
+
+// Tints the playfield with a hue, changes its brightness, or both. -99 skips
+// either one.
+void filter_screen(SDL_Surface *surface, int hue, int brightness)
+{
+	interp_record(INTERP_OP_FILTER_SCREEN, surface, 0, 0, NULL, hue, brightness, 0);
+
+	if (hue != -99)
 	{
-		s = VGAScreen->pixels;
-		s += 24;
+		Uint8 *s = (Uint8 *)surface->pixels + 24;
 		
-		col <<= 4;
+		hue <<= 4;
 		
-		for (y = 184; y; y--)
+		for (int y = 184; y; y--)
 		{
-			for (x = 264; x; x--)
+			for (int x = 264; x; x--)
 			{
-				*s = col | (*s & 0x0f);
+				*s = hue | (*s & 0x0f);
 				s++;
 			}
-			s += VGAScreen->pitch - 264;
+			s += surface->pitch - 264;
 		}
 	}
 	
-	if (int_ != -99 && explosionTransparent)
+	if (brightness != -99)
 	{
-		s = VGAScreen->pixels;
-		s += 24;
+		Uint8 *s = (Uint8 *)surface->pixels + 24;
 		
-		for (y = 184; y; y--)
+		for (int y = 184; y; y--)
 		{
-			for (x = 264; x; x--)
+			for (int x = 264; x; x--)
 			{
-				temp = (*s & 0x0f) + int_;
+				unsigned int temp = (*s & 0x0f) + brightness;
 				*s = (*s & 0xf0) | (temp >= 0x1f ? 0 : (temp >= 0x0f ? 0x0f : temp));
 				s++;
 			}
-			s += VGAScreen->pitch - 264;
+			s += surface->pitch - 264;
 		}
 	}
 }

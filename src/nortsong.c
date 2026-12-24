@@ -48,6 +48,11 @@ static float delayPeriod = 0x4300 * ((12.0f / 14318180.0f) * 1000.0f);
 static Uint32 target = 0;
 static Uint32 target2 = 0;
 
+float delayTime(int delay)
+{
+	return delay * delayPeriod;
+}
+
 void setDelay(int delay)  // FKA NortSong.frameCount
 {
 	target = SDL_GetTicks() + delay * delayPeriod;

@@ -1,0 +1,108 @@
+/*
+ * OpenTyrian: A modern cross-platform port of Tyrian
+ * Copyright (C) 2007-2009  The OpenTyrian Development Team
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ */
+#ifndef INTERP_H
+#define INTERP_H
+
+#include "SDL.h"
+
+#include <stdbool.h>
+
+// Frame interpolation for displays that refresh faster than the game ticks.
+//
+// A level ticks about 35 times a second, and each tick draws one picture.
+// While a tick is recorded, the drawing functions also append what they drew
+// to a list. interp_render replays the list of the latest tick with every
+// drawing moved part of the way back to where the tick before drew it, which
+// gives a picture for a moment between the two ticks.
+//
+// Code that writes pixels without a recorded drawing function still shows up:
+// interp_sync compares the game's surfaces with a replay of the list and
+// records each pixel that differs. Those pixels are replayed where they are,
+// so they don't move between ticks, but a replay of a whole tick always equals
+// the picture the game drew.
+
+// Who a drawing belongs to. A drawing is matched with the one that has the
+// same owner in the tick before.
+typedef enum
+{
+	INTERP_NONE,  // not matched, never moved
+	INTERP_BG1,
+	INTERP_BG2,
+	INTERP_BG3,
+	INTERP_ENEMY,
+	INTERP_ENEMY_SHOT,
+	INTERP_PLAYER_SHOT,
+	INTERP_PLAYER,
+	INTERP_EXPLOSION,
+} InterpOwner;
+
+typedef enum
+{
+	INTERP_OP_CLEAR,
+	INTERP_OP_FILL_RECT,
+	INTERP_OP_FILTER_SCREEN,
+	INTERP_OP_BG_ROW,
+	INTERP_OP_BG_ROW_BLEND,
+	INTERP_OP_SPRITE,
+	INTERP_OP_SPRITE_BLEND,
+	INTERP_OP_SPRITE_HV_UNSAFE,
+	INTERP_OP_SPRITE_HV,
+	INTERP_OP_SPRITE_HV_BLEND,
+	INTERP_OP_SPRITE_DARK,
+	INTERP_OP_SPRITE2,
+	INTERP_OP_SPRITE2_CLIP,
+	INTERP_OP_SPRITE2_BLEND,
+	INTERP_OP_SPRITE2_DARKEN,
+	INTERP_OP_SPRITE2_FILTER,
+	INTERP_OP_SPRITE2_FILTER_CLIP,
+	INTERP_OP_PIXELS,  // recorded by interp_sync only
+} InterpOp;
+
+extern bool interp_recording;
+
+// Forgets both ticks. Call it before freeing sprite data that a recorded
+// drawing may point to.
+void interp_reset(void);
+
+void interp_begin_tick(void);
+void interp_end_tick(void);
+
+// Sets the owner of the drawings that follow.
+void interp_owner(InterpOwner owner, unsigned int index);
+
+// Records the pixels that changed without a recorded drawing since the last
+// call. Calling it after such code keeps those pixels below later drawings.
+void interp_sync(void);
+
+void interp_record_slow(InterpOp op, SDL_Surface *surface, int x, int y, const void *data, int a, int b, int c);
+
+// Drawing functions call this first. It records the drawing if a tick is
+// being recorded and the surface is one of the two a level draws to.
+static inline void interp_record(InterpOp op, SDL_Surface *surface, int x, int y, const void *data, int a, int b, int c)
+{
+	if (interp_recording)
+		interp_record_slow(op, surface, x, y, data, a, b, c);
+}
+
+// Draws the playfield as it was `alpha` of the way from the tick before the
+// last one (0) to the last one (1). Returns a surface laid out like
+// game_screen, or NULL if no tick has been recorded.
+SDL_Surface *interp_render(float alpha);
+
+#endif // INTERP_H

@@ -59,6 +59,10 @@ void deinit_video(void);
 void JE_clr256(SDL_Surface *);
 void JE_showVGA(void);
 
+// Waits for the display's next refresh and gives the time, in seconds, at which
+// a frame drawn now will be shown. Returns false where that isn't known.
+bool video_wait_frame(double *time);
+
 void mapScreenPointToWindow(Sint32 *inout_x, Sint32 *inout_y);
 void mapWindowPointToScreen(Sint32 *inout_x, Sint32 *inout_y);
 void scaleWindowDistanceToScreen(float *inout_x, float *inout_y);

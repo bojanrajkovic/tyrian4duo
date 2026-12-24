@@ -35,6 +35,7 @@ extern JE_word tyrMusicVolume, fxVolume;
 extern const JE_word fxPlayVol;
 extern JE_word tempVolume;
 
+float delayTime(int delay);  // in milliseconds
 void setDelay(int delay);
 void setDelay2(int delay);
 Uint32 getDelayTicks(void);

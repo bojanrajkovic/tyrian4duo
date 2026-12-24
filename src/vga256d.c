@@ -18,6 +18,7 @@
  */
 #include "vga256d.h"
 
+#include "interp.h"
 #include "config.h" // For fullscreen stuff
 #include "keyboard.h"
 #include "opentyr.h"
@@ -86,6 +87,8 @@ void JE_rectangle(SDL_Surface *surface, int a, int b, int c, int d, int e) /* x1
 
 void fill_rectangle_xy(SDL_Surface *surface, int x, int y, int x2, int y2, Uint8 color)
 {
+	interp_record(INTERP_OP_FILL_RECT, surface, x, y, NULL, x2, y2, color);
+
 	SDL_Rect rect = { x, y, x2 - x + 1, y2 - y + 1 };
 	SDL_FillRect(surface, &rect, color);
 }

@@ -11,6 +11,8 @@
 
 #include "SDL_syswm.h"
 
+#include <stdatomic.h>
+
 static UIWindowScene *connectedScene;
 
 @interface TyrianSceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -31,6 +33,65 @@ static UIWindowScene *connectedScene;
 - (void)sceneDidBecomeActive:(UIScene *)scene { SDL_OnApplicationDidBecomeActive(); }
 
 @end
+
+// Reports each display refresh to the game's thread, which is busy in its own
+// loop and doesn't run the main run loop for a display link to call into.
+@interface TyrianFrameClock : NSObject
+@end
+
+static dispatch_semaphore_t frameSignal;
+static _Atomic double frameTime;
+
+@implementation TyrianFrameClock
+
+- (void)frame:(CADisplayLink *)link
+{
+	frameTime = link.targetTimestamp;
+	dispatch_semaphore_signal(frameSignal);
+}
+
+- (void)run:(CADisplayLink *)link
+{
+	[link addToRunLoop:NSRunLoop.currentRunLoop forMode:NSDefaultRunLoopMode];
+	[NSRunLoop.currentRunLoop run];
+}
+
+@end
+
+static void start_frame_clock(void)
+{
+	frameSignal = dispatch_semaphore_create(0);
+
+	TyrianFrameClock *clock = [[TyrianFrameClock alloc] init];
+
+	// The scene's display link follows the scene from one display to another.
+	CADisplayLink *link;
+	if (@available(iOS 27.0, *))
+		link = [connectedScene displayLinkWithTarget:clock selector:@selector(frame:)];
+	else
+		link = [CADisplayLink displayLinkWithTarget:clock selector:@selector(frame:)];
+
+	// Ask for the display's fastest rate. Info.plist must also set
+	// CADisableMinimumFrameDurationOnPhone, or an iPhone stays at 60 Hz.
+	link.preferredFrameRateRange = CAFrameRateRangeMake(80, 120, 120);
+
+	[NSThread detachNewThreadSelector:@selector(run:) toTarget:clock withObject:link];
+
+	printf("display refreshes at up to %ld Hz\n", (long)connectedScene.screen.maximumFramesPerSecond);
+}
+
+bool ios_wait_frame(double *time)
+{
+	// Wait for the next refresh, not one that passed while the game was busy.
+	while (dispatch_semaphore_wait(frameSignal, DISPATCH_TIME_NOW) == 0)
+		;
+
+	if (dispatch_semaphore_wait(frameSignal, dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC)) != 0)
+		return false;
+
+	*time = frameTime;
+	return true;
+}
 
 void ios_init_window(SDL_Window *window)
 {
@@ -56,6 +117,8 @@ void ios_init_window(SDL_Window *window)
 		[[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
 
 	info.info.uikit.window.windowScene = connectedScene;
+
+	start_frame_clock();
 }
 
 float ios_fit_window(SDL_Window *window, float *top, float *left, float *bottom, float *right)

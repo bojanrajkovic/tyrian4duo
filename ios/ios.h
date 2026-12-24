@@ -5,9 +5,16 @@
 
 #include "SDL.h"
 
+#include <stdbool.h>
+
 // Sets the SDL hints the app relies on and attaches the window to the app's
 // scene. Call after SDL_CreateWindow and before the window is shown.
 void ios_init_window(SDL_Window *window);
+
+// Waits for the display's next refresh and gives the time, in seconds, at which
+// a frame drawn now will be shown. Returns false if the display isn't
+// refreshing, as when the app is in the background.
+bool ios_wait_frame(double *time);
 
 // Translates a finger event into the mouse and keyboard events the engine
 // already handles, and pushes them onto the SDL event queue.

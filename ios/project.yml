@@ -58,6 +58,8 @@ targets:
         CFBundleDisplayName: OpenTyrian2000
         UILaunchScreen: {}
         UIStatusBarHidden: true
+        # Lets an iPhone with a 120 Hz display refresh faster than 60 Hz.
+        CADisableMinimumFrameDurationOnPhone: true
         # The picture is laid out again for any window size, so every
         # orientation works. iPad and iPhone Duo's inner display rotate and
         # resize the window whatever is listed here.

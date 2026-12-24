@@ -1,0 +1,443 @@
+/*
+ * OpenTyrian: A modern cross-platform port of Tyrian
+ * Copyright (C) 2007-2009  The OpenTyrian Development Team
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ */
+#include "interp.h"
+
+#include "backgrnd.h"
+#include "opentyr.h"
+#include "sprite.h"
+#include "vga256d.h"
+#include "video.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum
+{
+	SURFACE_COUNT = 2,  // game_screen and VGAScreen2
+	SURFACE_BYTES = vga_width * vga_height,
+
+	MAX_DRAWINGS = 4096,
+	PIXEL_RUN_BYTES = 512 * 1024,
+	MATCH_SLOTS = 8192,  // power of two, at least twice MAX_DRAWINGS
+
+	// A drawing that moved farther than this in one tick belongs to something
+	// new that reused the owner's slot, so it isn't moved back.
+	MAX_SHIFT = 40,
+};
+
+typedef struct
+{
+	Uint8 op;
+	Uint8 surface;
+	Uint16 ordinal;  // position among the drawings of the same owner
+	Uint32 owner;    // InterpOwner << 16 | index, 0 for none
+	Sint16 x, y;
+	const void *data;
+	int a, b, c;
+} Drawing;
+
+typedef struct
+{
+	bool complete;
+	bool truncated;  // ran out of room for pixel runs; can't be replayed
+	int count;
+	Drawing drawings[MAX_DRAWINGS];
+
+	Uint8 start[SURFACE_COUNT][SURFACE_BYTES];  // the surfaces when the tick began
+
+	size_t pixel_run_bytes;
+	Uint8 pixel_runs[PIXEL_RUN_BYTES];
+
+	Uint16 match[MATCH_SLOTS];  // drawing index + 1 by owner and ordinal, 0 for empty
+} Tick;
+
+bool interp_recording = false;
+
+static Tick ticks[2];
+static Tick *cur = &ticks[0], *prev = &ticks[1];
+
+static unsigned int rendered;  // calls to interp_render, for the self-check
+static int synced;  // drawings of cur already replayed onto the shadows
+static Uint32 owner;
+static Uint16 ordinal;
+
+// The shadows hold a replay of the tick so far, to compare the game's surfaces
+// against. interp_render draws into the scratch surfaces.
+static SDL_Surface *shadow[SURFACE_COUNT], *scratch[SURFACE_COUNT];
+
+static SDL_Surface *real_surface(int i)
+{
+	return i == 0 ? game_screen : VGAScreen2;
+}
+
+static void create_surfaces(void)
+{
+	if (shadow[0] != NULL)
+		return;
+
+	for (int i = 0; i < SURFACE_COUNT; ++i)
+	{
+		shadow[i] = SDL_CreateRGBSurface(0, vga_width, vga_height, 8, 0, 0, 0, 0);
+		scratch[i] = SDL_CreateRGBSurface(0, vga_width, vga_height, 8, 0, 0, 0, 0);
+		if (shadow[i] == NULL || scratch[i] == NULL || shadow[i]->pitch != vga_width || real_surface(i)->pitch != vga_width)
+		{
+			fprintf(stderr, "error: failed to create interpolation surfaces: %s\n", SDL_GetError());
+			exit(EXIT_FAILURE);
+		}
+	}
+}
+
+static unsigned int match_slot(Uint32 owner, Uint16 ordinal)
+{
+	return (owner * 2654435761u + ordinal * 40503u) >> 8 & (MATCH_SLOTS - 1);
+}
+
+static const Drawing *find_match(const Tick *tick, const Drawing *drawing)
+{
+	for (unsigned int slot = match_slot(drawing->owner, drawing->ordinal); tick->match[slot] != 0; slot = (slot + 1) & (MATCH_SLOTS - 1))
+	{
+		const Drawing *candidate = &tick->drawings[tick->match[slot] - 1];
+		if (candidate->owner == drawing->owner && candidate->ordinal == drawing->ordinal)
+			return candidate->op == drawing->op ? candidate : NULL;
+	}
+	return NULL;
+}
+
+static void build_matches(Tick *tick)
+{
+	memset(tick->match, 0, sizeof(tick->match));
+
+	for (int i = 0; i < tick->count; ++i)
+	{
+		const Drawing *drawing = &tick->drawings[i];
+		if (drawing->owner == 0)
+			continue;
+
+		unsigned int slot = match_slot(drawing->owner, drawing->ordinal);
+		while (tick->match[slot] != 0)
+			slot = (slot + 1) & (MATCH_SLOTS - 1);
+		tick->match[slot] = i + 1;
+	}
+}
+
+// How far a drawing that moved `distance` since the tick before is moved back.
+// Drawings that moved the same distance get the same answer, so an enemy on
+// the ground stays in step with the ground.
+static int shift_back(int distance, float back)
+{
+	return (int)floorf(distance * back + 0.5f);
+}
+
+static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
+{
+	const Sprite2_array sprite2s = { .data = (Uint8 *)drawing->data, .size = drawing->a };
+
+	switch ((InterpOp)drawing->op)
+	{
+	case INTERP_OP_CLEAR:
+		SDL_FillRect(surface, NULL, 0);
+		break;
+	case INTERP_OP_FILL_RECT:
+		fill_rectangle_xy(surface, x, y, drawing->a, drawing->b, drawing->c);
+		break;
+	case INTERP_OP_FILTER_SCREEN:
+		filter_screen(surface, drawing->a, drawing->b);
+		break;
+	case INTERP_OP_BG_ROW:
+		blit_background_row(surface, x, y, (Uint8 **)drawing->data);
+		break;
+	case INTERP_OP_BG_ROW_BLEND:
+		blit_background_row_blend(surface, x, y, (Uint8 **)drawing->data);
+		break;
+	case INTERP_OP_SPRITE:
+		blit_sprite(surface, x, y, drawing->a, drawing->b);
+		break;
+	case INTERP_OP_SPRITE_BLEND:
+		blit_sprite_blend(surface, x, y, drawing->a, drawing->b);
+		break;
+	case INTERP_OP_SPRITE_HV_UNSAFE:
+		blit_sprite_hv_unsafe(surface, x, y, drawing->a, drawing->b, drawing->c >> 8, (Sint8)drawing->c);
+		break;
+	case INTERP_OP_SPRITE_HV:
+		blit_sprite_hv(surface, x, y, drawing->a, drawing->b, drawing->c >> 8, (Sint8)drawing->c);
+		break;
+	case INTERP_OP_SPRITE_HV_BLEND:
+		blit_sprite_hv_blend(surface, x, y, drawing->a, drawing->b, drawing->c >> 8, (Sint8)drawing->c);
+		break;
+	case INTERP_OP_SPRITE_DARK:
+		blit_sprite_dark(surface, x, y, drawing->a, drawing->b, drawing->c);
+		break;
+	case INTERP_OP_SPRITE2:
+		blit_sprite2(surface, x, y, sprite2s, drawing->b);
+		break;
+	case INTERP_OP_SPRITE2_CLIP:
+		blit_sprite2_clip(surface, x, y, sprite2s, drawing->b);
+		break;
+	case INTERP_OP_SPRITE2_BLEND:
+		blit_sprite2_blend(surface, x, y, sprite2s, drawing->b);
+		break;
+	case INTERP_OP_SPRITE2_DARKEN:
+		blit_sprite2_darken(surface, x, y, sprite2s, drawing->b);
+		break;
+	case INTERP_OP_SPRITE2_FILTER:
+		blit_sprite2_filter(surface, x, y, sprite2s, drawing->b, drawing->c);
+		break;
+	case INTERP_OP_SPRITE2_FILTER_CLIP:
+		blit_sprite2_filter_clip(surface, x, y, sprite2s, drawing->b, drawing->c);
+		break;
+	case INTERP_OP_PIXELS:
+		// Runs of pixels: offset, length, then the pixels.
+		for (const Uint8 *run = drawing->data, *end = run + drawing->a; run < end; )
+		{
+			Uint32 offset;
+			Uint16 length;
+			memcpy(&offset, run, sizeof(offset));
+			memcpy(&length, run + sizeof(offset), sizeof(length));
+			run += sizeof(offset) + sizeof(length);
+
+			memcpy((Uint8 *)surface->pixels + offset, run, length);
+			run += length;
+		}
+		break;
+	}
+}
+
+// Replays drawings [from, to) of a tick. Each drawing that has a match in
+// `before` is moved `back` of the way to where the match was drawn.
+static void replay(const Tick *tick, int from, int to, const Tick *before, float back, SDL_Surface *const surfaces[SURFACE_COUNT])
+{
+	for (int i = from; i < to; ++i)
+	{
+		const Drawing *drawing = &tick->drawings[i];
+		int x = drawing->x, y = drawing->y;
+
+		const Drawing *match = before != NULL && drawing->owner != 0 ? find_match(before, drawing) : NULL;
+		if (match != NULL)
+		{
+			int moved_x = x - match->x, moved_y = y - match->y;
+
+			if (drawing->op == INTERP_OP_BG_ROW || drawing->op == INTERP_OP_BG_ROW_BLEND)
+			{
+				// A background row starts at a different map tile once the
+				// layer has scrolled past a whole tile. Tiles are 24x28.
+				const int map_width = drawing->owner >> 16 == INTERP_BG3 ? 15 : 14;
+				const int tiles = (Uint8 **)drawing->data - (Uint8 **)match->data;
+				const int rows = (int)floorf((tiles + map_width / 2) / (float)map_width);
+				const int columns = tiles - rows * map_width;
+
+				moved_x -= columns * 24;
+				moved_y -= rows * 28;
+			}
+
+			if (abs(moved_x) <= MAX_SHIFT && abs(moved_y) <= MAX_SHIFT)
+			{
+				x -= shift_back(moved_x, back);
+				y -= shift_back(moved_y, back);
+			}
+		}
+
+		draw(drawing, x, y, surfaces[drawing->surface]);
+	}
+}
+
+// Appends the pixels of a surface that differ from its shadow as a drawing,
+// then makes the shadow equal the surface.
+static void record_differences(int surface)
+{
+	const Uint8 *real = real_surface(surface)->pixels;
+	Uint8 *expected = shadow[surface]->pixels;
+
+	if (memcmp(real, expected, SURFACE_BYTES) == 0)
+		return;
+
+	Uint8 *const runs = &cur->pixel_runs[cur->pixel_run_bytes];
+	Uint8 *out = runs, *const out_end = &cur->pixel_runs[PIXEL_RUN_BYTES];
+
+	for (Uint32 i = 0; i < SURFACE_BYTES; )
+	{
+		if (real[i] == expected[i])
+		{
+			++i;
+			continue;
+		}
+
+		Uint32 offset = i;
+		while (i < SURFACE_BYTES && real[i] != expected[i])
+			++i;
+		Uint16 length = i - offset;
+
+		if (cur->count == MAX_DRAWINGS || (size_t)(out_end - out) < sizeof(offset) + sizeof(length) + length)
+		{
+			cur->truncated = true;
+			break;
+		}
+
+		memcpy(out, &offset, sizeof(offset));
+		memcpy(out + sizeof(offset), &length, sizeof(length));
+		memcpy(out + sizeof(offset) + sizeof(length), &real[offset], length);
+		out += sizeof(offset) + sizeof(length) + length;
+	}
+
+	memcpy(expected, real, SURFACE_BYTES);
+
+	if (cur->truncated)
+		return;
+
+	cur->pixel_run_bytes += out - runs;
+	cur->drawings[cur->count++] = (Drawing){ .op = INTERP_OP_PIXELS, .surface = surface, .data = runs, .a = out - runs };
+}
+
+static void start_recording(void)
+{
+	create_surfaces();
+
+	cur->complete = false;
+	cur->truncated = false;
+	cur->count = 0;
+	cur->pixel_run_bytes = 0;
+
+	for (int i = 0; i < SURFACE_COUNT; ++i)
+	{
+		memcpy(cur->start[i], real_surface(i)->pixels, SURFACE_BYTES);
+		memcpy(shadow[i]->pixels, real_surface(i)->pixels, SURFACE_BYTES);
+	}
+
+	synced = 0;
+	owner = 0;
+	interp_recording = true;
+}
+
+void interp_reset(void)
+{
+	prev->complete = false;
+	cur->complete = false;
+
+	// The drawings so far are already on the game's surfaces, so recording
+	// can start over from here.
+	if (interp_recording)
+		start_recording();
+}
+
+void interp_begin_tick(void)
+{
+	if (cur->complete)
+	{
+		Tick *const completed = cur;
+		cur = prev;
+		prev = completed;
+	}
+
+	start_recording();
+}
+
+void interp_end_tick(void)
+{
+	if (!interp_recording)
+		return;
+
+	interp_sync();
+	interp_recording = false;
+
+	build_matches(cur);
+	cur->complete = true;
+
+	// Self-check: a replay of the whole tick must equal the picture the game
+	// drew. Also reports how much of the picture came from code that doesn't
+	// record its drawing, which is the part that can't move between ticks.
+	static int check = -1;
+	if (check == -1)
+		check = SDL_getenv("TYRIAN_INTERP_CHECK") != NULL;
+	if (check)
+	{
+		static unsigned int tick_count, differing, unrecorded_bytes, unrecorded_max;
+
+		const SDL_Surface *replayed = interp_render(1);
+		const Uint8 *real = game_screen->pixels, *again = replayed != NULL ? replayed->pixels : real;
+		for (int i = 0; i < SURFACE_BYTES; ++i)
+			differing += real[i] != again[i];
+
+		unrecorded_bytes += cur->pixel_run_bytes;
+		unrecorded_max = MAX(unrecorded_max, (unsigned int)cur->pixel_run_bytes);
+
+		if (++tick_count % 350 == 0)
+		{
+			static Uint32 last_time;
+			static unsigned int last_rendered;
+			const Uint32 now = SDL_GetTicks();
+
+			fprintf(stderr, "interp: %u ticks, %u pixels differ from a replay, %u bytes a tick of unrecorded pixels (most %u), %d drawings, truncated %d, %.1f ticks/s, %.1f frames/s\n",
+			        tick_count, differing, unrecorded_bytes / 350, unrecorded_max, cur->count, cur->truncated,
+			        350000.0 / (now - last_time), (rendered - last_rendered - 350) * 1000.0 / (now - last_time));
+			differing = unrecorded_bytes = unrecorded_max = 0;
+			last_time = now;
+			last_rendered = rendered;
+		}
+	}
+}
+
+void interp_owner(InterpOwner new_owner, unsigned int index)
+{
+	owner = new_owner << 16 | (index & 0xffff);
+	ordinal = 0;
+}
+
+void interp_sync(void)
+{
+	if (!interp_recording)
+		return;
+
+	replay(cur, synced, cur->count, NULL, 0, shadow);
+
+	for (int i = 0; i < SURFACE_COUNT; ++i)
+		record_differences(i);
+
+	synced = cur->count;
+}
+
+void interp_record_slow(InterpOp op, SDL_Surface *surface, int x, int y, const void *data, int a, int b, int c)
+{
+	const int index = surface == game_screen ? 0 : surface == VGAScreen2 ? 1 : -1;
+
+	// A drawing that doesn't fit is picked up by interp_sync as pixels.
+	if (index < 0 || cur->count == MAX_DRAWINGS)
+		return;
+
+	cur->drawings[cur->count++] = (Drawing){
+		.op = op, .surface = index,
+		.owner = owner, .ordinal = owner != 0 ? ordinal++ : 0,
+		.x = x, .y = y, .data = data, .a = a, .b = b, .c = c,
+	};
+}
+
+SDL_Surface *interp_render(float alpha)
+{
+	++rendered;
+
+	if (!cur->complete || cur->truncated)
+		return NULL;
+
+	for (int i = 0; i < SURFACE_COUNT; ++i)
+		memcpy(scratch[i]->pixels, cur->start[i], SURFACE_BYTES);
+
+	replay(cur, 0, cur->count, prev->complete ? prev : NULL, 1 - SDL_clamp(alpha, 0, 1), scratch);
+
+	return scratch[0];
+}

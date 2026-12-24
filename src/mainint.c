@@ -28,6 +28,7 @@
 #include "game_menu.h"
 #include "helptext.h"
 #include "helptext.h"
+#include "interp.h"
 #include "joystick.h"
 #include "keyboard.h"
 #include "lds_play.h"
@@ -4676,19 +4677,23 @@ void JE_mainGamePlayerFunctions(void)
 
 	if (twoPlayerMode)
 	{
+		interp_owner(INTERP_PLAYER, 0);
 		JE_playerMovement(&player[0],
 		                  !galagaMode ? inputDevice[0] : 0, 1, shipGr, shipGrPtr,
 		                  &mouseX, &mouseY);
+		interp_owner(INTERP_PLAYER, 1);
 		JE_playerMovement(&player[1],
 		                  !galagaMode ? inputDevice[1] : 0, 2, shipGr2, shipGr2ptr,
 		                  &mouseXB, &mouseYB);
 	}
 	else
 	{
+		interp_owner(INTERP_PLAYER, 0);
 		JE_playerMovement(&player[0],
 		                  0, 1, shipGr, shipGrPtr,
 		                  &mouseX, &mouseY);
 	}
+	interp_owner(INTERP_NONE, 0);
 
 	/* == Parallax Map Scrolling == */
 	JE_word tempX;

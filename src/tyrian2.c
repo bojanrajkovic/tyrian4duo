@@ -25,6 +25,7 @@
 #include "font.h"
 #include "fonthand.h"
 #include "game_menu.h"
+#include "interp.h"
 #include "joystick.h"
 #include "keyboard.h"
 #include "lds_play.h"
@@ -72,82 +73,126 @@ char tempStr[31];
 JE_byte itemAvail[9][10]; /* [1..9, 1..10] */
 JE_byte itemAvailMax[9]; /* [1..9] */
 
-void JE_starShowVGA(void)
+// Copies the playfield from a surface laid out like game_screen to the screen
+// and shows the screen.
+static void show_playfield(SDL_Surface *playfield)
 {
-	JE_byte *src;
-	Uint8 *s = NULL; /* screen pointer, 8-bit specific */
+	Uint8 *s = VGAScreenSeg->pixels; /* screen pointer, 8-bit specific */
+	JE_byte *src = (JE_byte *)playfield->pixels + 24;
 
 	int x, y, lightx, lighty, lightdist;
 
+	if (starShowVGASpecialCode == 1)
+	{
+		src += playfield->pitch * 183;
+		for (y = 0; y < 184; y++)
+		{
+			memmove(s, src, 264);
+			s += VGAScreenSeg->pitch;
+			src -= playfield->pitch;
+		}
+	}
+	else if (starShowVGASpecialCode == 2 && processorType >= 2)
+	{
+		lighty = 172 - player[0].y;
+		lightx = 281 - player[0].x;
+
+		for (y = 184; y; y--)
+		{
+			if (lighty > y)
+			{
+				for (x = 320 - 56; x; x--)
+				{
+					*s = (*src & 0xf0) | ((*src >> 2) & 0x03);
+					s++;
+					src++;
+				}
+			}
+			else
+			{
+				for (x = 320 - 56; x; x--)
+				{
+					lightdist = abs(lightx - x) + lighty;
+					if (lightdist < y)
+						*s = *src;
+					else if (lightdist - y <= 5)
+						*s = (*src & 0xf0) | (((*src & 0x0f) + (3 * (5 - (lightdist - y)))) / 4);
+					else
+						*s = (*src & 0xf0) | ((*src & 0x0f) >> 2);
+					s++;
+					src++;
+				}
+			}
+			s += 56 + VGAScreenSeg->pitch - 320;
+			src += 56 + VGAScreenSeg->pitch - 320;
+		}
+	}
+	else
+	{
+		for (y = 0; y < 184; y++)
+		{
+			memmove(s, src, 264);
+			s += VGAScreenSeg->pitch;
+			src += playfield->pitch;
+		}
+	}
+	JE_showVGA();
+}
+
+// Shows the pictures between the tick before the last one and the last one,
+// one for each time the display refreshes, until the next tick is due. Returns
+// false, having shown nothing, where the display's refresh times aren't known.
+static bool show_frames_until_next_tick(void)
+{
+	static double tick_shown;      // when the display shows the last tick's picture in full
+	static double frame_time = 0;  // a refresh that was waited for but not drawn yet
+
+	const double tick_length = delayTime(frameCountMax) / 1000.0;
+
+	for (; ; )
+	{
+		if (frame_time == 0 && !video_wait_frame(&frame_time))
+			return false;
+
+		// Start a new schedule at the first tick, and when ticks have fallen
+		// behind the display, as they do after a pause.
+		if (frame_time > tick_shown + tick_length)
+			tick_shown = frame_time + tick_length;
+
+		if (frame_time >= tick_shown)
+		{
+			// This refresh belongs to the next tick, which has to run first.
+			tick_shown += tick_length;
+			return true;
+		}
+
+		SDL_Surface *const playfield = interp_render(1 - (tick_shown - frame_time) / tick_length);
+		show_playfield(playfield != NULL ? playfield : game_screen);
+		frame_time = 0;
+	}
+}
+
+void JE_starShowVGA(void)
+{
+	interp_end_tick();
+
 	if (!playerEndLevel && !skipStarShowVGA)
 	{
-
-		s = VGAScreenSeg->pixels;
-
-		src = game_screen->pixels;
-		src += 24;
-
-		if (smoothScroll != 0 /*&& thisPlayerNum != 2*/)
+		if (smoothScroll == 0 /*&& thisPlayerNum != 2*/)
 		{
-			wait_delay();
+			show_playfield(game_screen);
+		}
+		else if (show_frames_until_next_tick())
+		{
 			setDelay(frameCountMax);
-		}
-
-		if (starShowVGASpecialCode == 1)
-		{
-			src += game_screen->pitch * 183;
-			for (y = 0; y < 184; y++)
-			{
-				memmove(s, src, 264);
-				s += VGAScreenSeg->pitch;
-				src -= game_screen->pitch;
-			}
-		}
-		else if (starShowVGASpecialCode == 2 && processorType >= 2)
-		{
-			lighty = 172 - player[0].y;
-			lightx = 281 - player[0].x;
-
-			for (y = 184; y; y--)
-			{
-				if (lighty > y)
-				{
-					for (x = 320 - 56; x; x--)
-					{
-						*s = (*src & 0xf0) | ((*src >> 2) & 0x03);
-						s++;
-						src++;
-					}
-				}
-				else
-				{
-					for (x = 320 - 56; x; x--)
-					{
-						lightdist = abs(lightx - x) + lighty;
-						if (lightdist < y)
-							*s = *src;
-						else if (lightdist - y <= 5)
-							*s = (*src & 0xf0) | (((*src & 0x0f) + (3 * (5 - (lightdist - y)))) / 4);
-						else
-							*s = (*src & 0xf0) | ((*src & 0x0f) >> 2);
-						s++;
-						src++;
-					}
-				}
-				s += 56 + VGAScreenSeg->pitch - 320;
-				src += 56 + VGAScreenSeg->pitch - 320;
-			}
 		}
 		else
 		{
-			for (y = 0; y < 184; y++)
-			{
-				memmove(s, src, 264);
-				s += VGAScreenSeg->pitch;
-				src += game_screen->pitch;
-			}
+			wait_delay();
+			setDelay(frameCountMax);
+
+			show_playfield(game_screen);
 		}
-		JE_showVGA();
 	}
 
 	quitRequested = false;
@@ -178,6 +223,8 @@ void JE_drawEnemy(int enemyOffset) // actually does a whole lot more than just d
 
 	for (int i = enemyOffset - 25; i < enemyOffset; i++)
 	{
+		interp_owner(INTERP_ENEMY, i);
+
 		if (enemyAvail[i] != 1)
 		{
 			enemy[i].mapoffset = tempMapXOfs;
@@ -614,6 +661,7 @@ enemy_still_exists:
 draw_enemy_end:
 		;
 	}
+	interp_owner(INTERP_NONE, 0);
 
 	player[0].x += 25;
 }
@@ -1264,6 +1312,8 @@ level_loop:
 	if (isNetworkGame && reallyEndLevel)
 		goto start_level;
 
+	interp_begin_tick();
+
 	/* SMOOTHIES! */
 	JE_checkSmoothies();
 	if (anySmoothies)
@@ -1303,10 +1353,12 @@ level_loop:
 
 	if (starActive || astralDuration > 0)
 		update_and_draw_starfield(VGAScreen, starfield_speed);
+		interp_sync();
 
 	if (processorType > 1 && smoothies[5-1])
 	{
 		iced_blur_filter(game_screen, VGAScreen);
+		interp_sync();
 		VGAScreen = game_screen;
 	}
 
@@ -1332,11 +1384,13 @@ level_loop:
 	if (smoothies[0] && processorType > 2 && smoothie_data[0] == 0)
 	{
 		lava_filter(game_screen, VGAScreen);
+		interp_sync();
 		VGAScreen = game_screen;
 	}
 	if (smoothies[2-1] && processorType > 2)
 	{
 		water_filter(game_screen, VGAScreen);
+		interp_sync();
 		VGAScreen = game_screen;
 	}
 
@@ -1357,6 +1411,7 @@ level_loop:
 	if (smoothies[0] && processorType > 2 && smoothie_data[0] > 0)
 	{
 		lava_filter(game_screen, VGAScreen);
+		interp_sync();
 		VGAScreen = game_screen;
 	}
 
@@ -1401,11 +1456,13 @@ level_loop:
 	if (processorType > 1 && smoothies[3-1])
 	{
 		iced_blur_filter(game_screen, VGAScreen);
+		interp_sync();
 		VGAScreen = game_screen;
 	}
 	if (processorType > 1 && smoothies[4-1])
 	{
 		blur_filter(game_screen, VGAScreen);
+		interp_sync();
 		VGAScreen = game_screen;
 	}
 
@@ -1448,6 +1505,7 @@ level_loop:
 			JE_word tempX2, tempY2;
 			JE_integer damage;
 			
+			interp_owner(INTERP_PLAYER_SHOT, z);
 			if (!player_shot_move_and_draw(z, &is_special, &tempShotX, &tempShotY, &damage, &temp2, &chain, &playerNum, &tempX2, &tempY2))
 			{
 				goto draw_player_shot_loop_end;
@@ -1752,6 +1810,7 @@ draw_player_shot_loop_end:
 			;
 		}
 	}
+	interp_owner(INTERP_NONE, 0);
 
 	/* Player movement indicators for shots that track your ship */
 	for (uint i = 0; i < COUNTOF(player); ++i)
@@ -1777,6 +1836,8 @@ draw_player_shot_loop_end:
 		/* Draw Enemy Shots */
 		for (int z = 0; z < ENEMY_SHOT_MAX; z++)
 		{
+			interp_owner(INTERP_ENEMY_SHOT, z);
+
 			if (enemyShotAvail[z] == 0)
 			{
 				enemyShot[z].sxm += enemyShot[z].sxc;
@@ -1865,6 +1926,7 @@ draw_player_shot_loop_end:
 
 			}
 		}
+		interp_owner(INTERP_NONE, 0);
 	}
 
 	if (background3over == 1)
@@ -1937,6 +1999,7 @@ draw_player_shot_loop_end:
 	}
 
 	/*---------------------------- Draw Explosions ----------------------------*/
+	static unsigned int explosionTick = 0;
 	for (int j = 0; j < MAX_EXPLOSIONS; j++)
 	{
 		if (explosions[j].ttl != 0)
@@ -1959,6 +2022,10 @@ draw_player_shot_loop_end:
 			}
 			else
 			{
+				// An explosion's time to live falls by one each tick, so
+				// the sum tells it apart from a new one in the same slot.
+				interp_owner(INTERP_EXPLOSION, j | ((explosions[j].ttl + explosionTick) & 0xff) << 8);
+
 				if (explosionTransparent)
 					blit_sprite2_blend(VGAScreen, explosions[j].x, explosions[j].y, explosionSpriteSheet, explosions[j].sprite + 1);
 				else
@@ -1968,6 +2035,8 @@ draw_player_shot_loop_end:
 			}
 		}
 	}
+	interp_owner(INTERP_NONE, 0);
+	++explosionTick;
 
 	if (!portConfigChange)
 		portConfigDone = true;
@@ -2323,6 +2392,7 @@ draw_player_shot_loop_end:
 
 	/** Test **/
 	JE_drawSP();
+	interp_sync();
 
 	/*Filtration*/
 	if (filterActive)
