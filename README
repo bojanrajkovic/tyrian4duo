@@ -62,6 +62,10 @@ SPECIAL button   -- takes the MODE button's place when the rear weapon has only
                     one mode and the ship has a special weapon, and fires it.
                     Lifting the finger and touching again fires it too.
 
+Setup has a Buttons setting that puts a level's buttons at the left or the
+right, for steering with either thumb. The MENU button stays at the top left
+in a wide window.
+
 A level pauses when the app leaves the foreground; tap to carry on. Apart from
 the title screen, the screen keyboard appears only when the game asks for a
 name, and goes away when that dialog closes.

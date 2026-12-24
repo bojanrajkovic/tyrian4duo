@@ -197,6 +197,7 @@ JE_boolean pentiumMode;
 
 /* Savegame files */
 JE_byte    gameSpeed;
+bool       touchButtonsRight;
 JE_byte    processorType;  /* 1=386 2=486 3=Pentium Hyper */
 
 JE_SaveFilesType saveFiles; /*array[1..saveLevelnum] of savefiletype;*/
@@ -262,6 +263,16 @@ bool load_opentyrian_config(void)
 			}
 		}
 	}
+
+#ifdef __IPHONEOS__
+	section = config_find_section(config, "touch", NULL);
+	if (section != NULL)
+	{
+		const char *side;
+		if (config_get_string_option(section, "buttons", &side))
+			touchButtonsRight = strcmp(side, "right") == 0;
+	}
+#endif
 
 	section = config_find_section(config, "mouse", NULL);
 	if (section != NULL)
@@ -329,6 +340,14 @@ bool save_opentyrian_config(void)
 	
 	for (size_t i = 0; i < COUNTOF(mouseSettings); ++i)
 		config_set_string_option(section, mouseSettingNames[i], mouseSettingValues[mouseSettings[i] - 1]);
+
+#ifdef __IPHONEOS__
+	section = config_find_or_add_section(config, "touch", NULL);
+	if (section == NULL)
+		exit(EXIT_FAILURE);  // out of memory
+
+	config_set_string_option(section, "buttons", touchButtonsRight ? "right" : "left");
+#endif
 
 	FILE *file = dir_fopen(get_user_directory(), "opentyrian.cfg", "w");
 	if (file == NULL)

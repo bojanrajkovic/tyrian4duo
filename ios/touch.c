@@ -139,26 +139,27 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 
 			// One row under the playfield, as tall as the panel's taller
 			// half and centered in the space: the buttons in a square at
-			// the left, for the thumb that isn't steering, and the panel's
-			// halves together at the right.
+			// one side, for the thumb that isn't steering, and the panel's
+			// halves together at the other.
 			const float below = picture->y + picture->h;
 			const float row_h = panel_src[0].h * pixel_h * panel;
 			const float row_y = below + (safe.y + safe.h - below - row_h) / 2;
 
-			float x = safe.x + safe.w - gap;
-			for (int i = 1; i >= 0; --i)
+			// The halves are equally wide.
+			const float panel_w = panel_src[0].w * pixel_w * panel;
+			const float panel_x = touchButtonsRight ? safe.x + gap : safe.x + safe.w - gap - 2 * panel_w - gap / 2;
+			for (int i = 0; i < 2; ++i)
 			{
 				const SDL_Rect *src = &panel_src[i];
-				x -= src->w * pixel_w * panel;
-				pieces[1 + i] = (VideoPiece){ *src, { x, row_y, src->w * pixel_w * panel, src->h * pixel_h * panel } };
-				x -= gap / 2;
+				pieces[1 + i] = (VideoPiece){ *src, { panel_x + i * (panel_w + gap / 2), row_y, panel_w, src->h * pixel_h * panel } };
 			}
 			piece_count = 3;
 
 			// Two rows of two buttons, as large as the row's height and
-			// the width left of the panel allow.
-			const float button = SDL_min((row_h - gap) / 2, (x - gap / 2 - safe.x - 2 * gap) / 2);
-			const float grid_x = safe.x + gap, grid_y = row_y + (row_h - 2 * button - gap) / 2;
+			// the width beside the panel allow.
+			const float button = SDL_min((row_h - gap) / 2, (safe.w - 2 * panel_w - 4.5f * gap) / 2);
+			const float grid_x = touchButtonsRight ? safe.x + safe.w - 2 * gap - 2 * button : safe.x + gap;
+			const float grid_y = row_y + (row_h - 2 * button - gap) / 2;
 			static const int grid[2][2] = { { BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK }, { BUTTON_REAR_MODE, BUTTON_MENU } };
 			for (int row = 0; row < 2; ++row)
 				for (int column = 0; column < 2; ++column)
@@ -171,12 +172,13 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		// The menu button goes under the picture, and the others in a row
 		// along the bottom, where a thumb rests.
 		const float below = picture->y + picture->h;
+		const float row_x = touchButtonsRight ? safe.x + safe.w - (BUTTON_COUNT - 1) * (size + gap) : safe.x + gap;
 		for (int i = 0; i < BUTTON_COUNT; ++i)
 		{
 			if (i == BUTTON_MENU)
 				button_rects[i] = (SDL_FRect){ safe.x + gap, below + gap, size, size };
 			else
-				button_rects[i] = (SDL_FRect){ safe.x + gap + (BUTTON_COUNT - 1 - i) * (size + gap), safe.y + safe.h - gap - size, size, size };
+				button_rects[i] = (SDL_FRect){ row_x + (BUTTON_COUNT - 1 - i) * (size + gap), safe.y + safe.h - gap - size, size, size };
 		}
 	}
 	else
@@ -191,6 +193,12 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		const bool beside = picture->x >= size + 2 * gap;
 		const float x = beside ? (picture->x - size) / 2 : picture->x + gap;
 
+		// The stack can go at the right instead: in the bar there, or at the
+		// playfield's right edge, which is where the status panel begins.
+		float stack_x = x;
+		if (touchButtonsRight)
+			stack_x = beside ? output_w - x - size : picture->x + picture->w * playfield_src.w / 320.f - gap - size;
+
 		// Over the picture, the stack ends above the cash readout in the
 		// playfield's bottom corner.
 		float bottom = safe.y + safe.h;
@@ -202,7 +210,7 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 			if (i == BUTTON_MENU)
 				button_rects[i] = (SDL_FRect){ x, gap, size, size };
 			else
-				button_rects[i] = (SDL_FRect){ x, bottom - (BUTTON_COUNT - i) * (size + gap), size, size };
+				button_rects[i] = (SDL_FRect){ stack_x, bottom - (BUTTON_COUNT - i) * (size + gap), size, size };
 		}
 	}
 

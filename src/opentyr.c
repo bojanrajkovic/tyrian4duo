@@ -112,6 +112,7 @@ void setupMenu(void)
 		MENU_ITEM_SCALING_MODE,
 		MENU_ITEM_MUSIC_VOLUME,
 		MENU_ITEM_SOUND_VOLUME,
+		MENU_ITEM_TOUCH_BUTTONS,
 	} MenuItemId;
 
 	typedef enum
@@ -146,6 +147,9 @@ void setupMenu(void)
 #endif
 				{ MENU_ITEM_SOUND, "Sound...", "Change the sound settings." },
 				{ MENU_ITEM_JUKEBOX, "Jukebox", "Listen to the music of Tyrian." },
+#ifdef __IPHONEOS__
+				{ MENU_ITEM_TOUCH_BUTTONS, "Buttons:", "Put a level's buttons at the left or the right." },
+#endif
 				// { MENU_ITEM_DESTRUCT, "Destruct", "Play a bonus mini-game." },
 				{ MENU_ITEM_DONE, "Done", "Return to the main menu." },
 				{ -1 }
@@ -263,6 +267,10 @@ void setupMenu(void)
 				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, scaling_mode_names[scaling_mode], normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
 				break;
 
+			case MENU_ITEM_TOUCH_BUTTONS:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, touchButtonsRight ? "Right" : "Left", normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
 			case MENU_ITEM_MUSIC_VOLUME:
 				JE_barDrawShadow(VGAScreen, xMenuItemValue, y, 1, music_disabled ? 170 : 174, (tyrMusicVolume + 4) / 8, 2, 10);
 				JE_rectangle(VGAScreen, xMenuItemValue - 2, y - 2, xMenuItemValue + 96, y + 11, 242);
@@ -378,6 +386,7 @@ void setupMenu(void)
 									case MENU_ITEM_DISPLAY:
 									case MENU_ITEM_SCALER:
 									case MENU_ITEM_SCALING_MODE:
+									case MENU_ITEM_TOUCH_BUTTONS:
 									{
 										action = true;
 										break;
@@ -529,6 +538,13 @@ void setupMenu(void)
 					menuParents[MENU_GRAPHICS] = currentMenu;
 					currentMenu = MENU_GRAPHICS;
 					selectedMenuItemIndexes[currentMenu] = 0;
+					break;
+				}
+				case MENU_ITEM_TOUCH_BUTTONS:
+				{
+					JE_playSampleNum(S_SELECT);
+
+					touchButtonsRight = !touchButtonsRight;
 					break;
 				}
 				case MENU_ITEM_SOUND:
