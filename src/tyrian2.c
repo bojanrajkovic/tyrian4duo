@@ -690,6 +690,40 @@ draw_enemy_end:
 	player[0].x += 25;
 }
 
+#ifdef __IPHONEOS__
+// iOS can end the app while it's in the background. A file in the user
+// directory marks that a level is in progress, so that the next launch can
+// load the LAST LEVEL save, which every level writes when it starts.
+static const char *level_marker_path(void)
+{
+	static char path[600];
+	snprintf(path, sizeof(path), "%s/level-in-progress", get_user_directory());
+	return path;
+}
+
+static void mark_level_in_progress(bool in_progress)
+{
+	if (!in_progress)
+	{
+		remove(level_marker_path());
+		return;
+	}
+
+	FILE *const marker = fopen(level_marker_path(), "w");
+	if (marker != NULL)
+		fclose(marker);
+}
+
+// Removes the mark and says whether it was there.
+static bool take_level_in_progress(void)
+{
+	return remove(level_marker_path()) == 0;
+}
+#else
+static void mark_level_in_progress(bool in_progress) { (void)in_progress; }
+static bool take_level_in_progress(void) { return false; }
+#endif
+
 void JE_main(void)
 {
 	char buffer[256];
@@ -711,6 +745,8 @@ void JE_main(void)
 	   the loadmap function. */
 
 start_level:
+
+	mark_level_in_progress(false);
 
 	mouseSetRelative(false);
 
@@ -1008,6 +1044,8 @@ start_level_first:
 	{
 		temp = twoPlayerMode ? 22 : 11;
 		JE_saveGame(temp, "LAST LEVEL    ");
+
+		mark_level_in_progress(true);
 	}
 
 	if (!play_demo && record_demo)
@@ -3433,6 +3471,16 @@ bool titleScreen(void)
 		player[0].cash = 1000000;  // enough to outfit the ship for a late level
 		gameLoaded = true;
 		mainLevel = section;
+		return true;
+	}
+
+	// The app was ended during a level: go back to where that level's
+	// LAST LEVEL save was made, as the game does after the ship is lost.
+	if (take_level_in_progress() && saveFiles[11 - 1].level > 0)
+	{
+		gameJustLoaded = true;
+		JE_loadGame(11);
+		gameLoaded = true;
 		return true;
 	}
 
