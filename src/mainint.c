@@ -2101,6 +2101,8 @@ void JE_highScoreCheck(void)
 
 				JE_barShade(VGAScreen, 65, 55, 255, 155);
 
+				screenKeyboardShow(true);
+
 				do
 				{
 					service_SDL_events(true);
@@ -2212,6 +2214,8 @@ void JE_highScoreCheck(void)
 						}
 					}
 				} while (!quit);
+
+				screenKeyboardShow(false);
 
 				// Timed Battle mode doesn't allow cancelling, so we ignore it
 				if (!cancel || timedBattleMode)
@@ -2970,6 +2974,8 @@ void JE_operation(JE_byte slot)
 
 		JE_barShade(VGAScreen, 65, 55, 255, 155);
 
+		screenKeyboardShow(true);
+
 		bool quit = false;
 		while (!quit)
 		{
@@ -3069,6 +3075,8 @@ void JE_operation(JE_byte slot)
 				}
 			}
 		}
+
+		screenKeyboardShow(false);
 	}
 
 	wait_noinput(false, true, false);

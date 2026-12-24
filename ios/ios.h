@@ -30,8 +30,9 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger);
 // Makes SDL's view fill the app's scene, which SDL doesn't do when the scene
 // changes size. Gives the widths, in points, of the window's edges that the
 // sensor housing, rounded corners, or home indicator cover, and returns the
-// number of pixels in a point.
-float ios_fit_window(SDL_Window *window, float *top, float *left, float *bottom, float *right);
+// number of pixels in a point. Also gives the height, in points, of the part of
+// the window that the screen keyboard covers.
+float ios_fit_window(SDL_Window *window, float *top, float *left, float *bottom, float *right, float *keyboard);
 
 // Moves the picture to where it belongs in a window of the given size, in
 // pixels, and lays the buttons out around it. In a tall window the picture

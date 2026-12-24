@@ -15,6 +15,10 @@
 
 static UIWindowScene *connectedScene;
 
+// Where the screen keyboard is, or will be once it has finished moving, in
+// the screen's coordinates. It's off the screen when hidden.
+static CGRect keyboardFrame;
+
 @interface TyrianSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @end
 
@@ -95,6 +99,10 @@ bool ios_wait_frame(double *time)
 
 void ios_init_window(SDL_Window *window)
 {
+	[NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillChangeFrameNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+		keyboardFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+	}];
+
 	// touch.c turns touches into mouse events itself.
 	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 	// Otherwise tilting the phone steers the ship, because SDL offers the
@@ -121,9 +129,9 @@ void ios_init_window(SDL_Window *window)
 	start_frame_clock();
 }
 
-float ios_fit_window(SDL_Window *window, float *top, float *left, float *bottom, float *right)
+float ios_fit_window(SDL_Window *window, float *top, float *left, float *bottom, float *right, float *keyboard)
 {
-	*top = *left = *bottom = *right = 0;
+	*top = *left = *bottom = *right = *keyboard = 0;
 
 	SDL_SysWMinfo info;
 	SDL_VERSION(&info.version);
@@ -144,6 +152,10 @@ float ios_fit_window(SDL_Window *window, float *top, float *left, float *bottom,
 	*left = insets.left;
 	*bottom = insets.bottom;
 	*right = insets.right;
+
+	const CGRect covered = CGRectIntersection(uiwindow.bounds, [uiwindow convertRect:keyboardFrame fromCoordinateSpace:uiwindow.screen.coordinateSpace]);
+	if (!CGRectIsNull(covered))
+		*keyboard = covered.size.height;
 
 	return view.contentScaleFactor;
 }

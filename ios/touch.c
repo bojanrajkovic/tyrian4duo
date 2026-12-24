@@ -71,8 +71,8 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 	SDL_Rect *const picture = &pieces[0].dst;
 	int piece_count = 1;
 
-	float top, left, bottom, right;
-	const float scale = ios_fit_window(main_window, &top, &left, &bottom, &right);
+	float top, left, bottom, right, keyboard;
+	const float scale = ios_fit_window(main_window, &top, &left, &bottom, &right, &keyboard);
 	const SDL_FRect safe = { left * scale, top * scale, output_w - (left + right) * scale, output_h - (top + bottom) * scale };
 
 	const float size = 64 * scale, gap = 12 * scale;
@@ -80,8 +80,21 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 	buttons_overlap_picture = true;
 
 	if (output_h > output_w)
-	{
 		picture->y = safe.y;
+
+	// Shrink the picture to end above the screen keyboard, so that the name
+	// being typed and the buttons under it stay in view.
+	const int room = output_h - keyboard * scale - picture->y;
+	if (picture->h > room && room > 0)
+	{
+		const int w = picture->w * room / picture->h;
+		picture->x += (picture->w - w) / 2;
+		picture->w = w;
+		picture->h = room;
+	}
+
+	if (output_h > output_w)
+	{
 
 		// The size of a game pixel if the playfield alone fills the width.
 		const float pixel_w = safe.w / playfield_src.w;

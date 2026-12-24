@@ -112,6 +112,26 @@ void init_keyboard(void)
 #if SDL_VERSION_ATLEAST(2, 26, 0)
 	SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1");
 #endif
+
+	// SDL starts with text input on, and then brings the screen keyboard up
+	// every time the window gains focus.
+	screenKeyboardShow(false);
+}
+
+void screenKeyboardShow(bool show)
+{
+	if (!SDL_HasScreenKeyboardSupport())
+		return;
+
+	// With this hint on, SDL also brings the keyboard up by itself whenever
+	// the system reports one that the game didn't ask for, as it can when
+	// the app comes back from the background. So it's on only for this call.
+	SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "1");
+	if (show)
+		SDL_StartTextInput();
+	else
+		SDL_StopTextInput();
+	SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
 }
 
 void mouseSetRelative(bool enable)
