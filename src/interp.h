@@ -93,13 +93,11 @@ void interp_owner(InterpOwner owner, unsigned int index);
 // two ticks puts a layer where it would be if it moved evenly.
 void interp_fraction(float fraction);
 
-// Moves the first player's drawings in the pictures between ticks. A tick
-// moved the ship `moved` pixels for an input, and the input has since gone
-// `ahead` pixels farther. Without this call, the pictures between
-// ticks move the ship from its last position to the new position over the
-// length of a tick. With it, they draw the ship at the new position at once,
-// `ahead` pixels farther on.
-void interp_lead(float ahead_x, float ahead_y, float moved_x, float moved_y);
+// Draws the first player's ship, and what's drawn with it, this many pixels
+// from its place in the pictures between ticks. The ship still moves from its
+// last position to the new one over the length of a tick, so a lead that
+// changes evenly moves the ship evenly.
+void interp_lead(float x, float y);
 
 // Records the pixels that changed without a recorded drawing since the last
 // call. Calling it after such code keeps those pixels below later drawings.

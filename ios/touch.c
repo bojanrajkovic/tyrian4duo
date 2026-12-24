@@ -457,33 +457,62 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 	taken_at = SDL_GetTicks();
 }
 
-void ios_touch_lead(float *ahead_x, float *ahead_y, float *moved_x, float *moved_y)
+void ios_touch_lead(float back, float *lead_x, float *lead_y)
 {
-	*ahead_x = *ahead_y = *moved_x = *moved_y = 0;
+	*lead_x = *lead_y = 0;
 
 	// No tick reads the drag while the level is paused or ending, or after
 	// the ship is gone. The pictures then draw the ship at the game's position.
-	if (!mouseRelativeEnabled || SDL_GetTicks() - taken_at > 150)
+	if (!mouseRelativeEnabled || endLevel || SDL_GetTicks() - taken_at > 150)
 		return;
+
+	// The system holds touches until the game asks for events, and the ticks
+	// ask once each. Ask for every picture too. Otherwise all the pictures of
+	// a tick get the same finger position, and the ship moves once a tick.
+	SDL_PumpEvents();
 
 	float dx = 0, dy = 0;
 
+	// Like a tick, a picture reads the finger far enough in the past that a
+	// moving finger already has a sample after that time. The newest sample
+	// is a different age for each picture.
 	int output_w, output_h;
 	float x, y;
 	const unsigned int short_reads = finger_short_reads;
-	if (dragging && finger_position(drag_finger, CACurrentMediaTime(), &x, &y) &&
+	if (dragging && finger_position(drag_finger, CACurrentMediaTime() - finger_lag(), &x, &y) &&
 	    SDL_GetRendererOutputSize(SDL_GetRenderer(main_window), &output_w, &output_h) == 0)
 	{
 		dx = x * output_w - drag_x;
 		dy = y * output_h - drag_y;
 		scaleWindowDistanceToScreen(&dx, &dy);
-	}
-	finger_short_reads = short_reads;  // Don't count this read: it asks for the newest position on purpose.
 
-	*ahead_x = SDL_clamp(pending_x + dx, SDL_max(room_min.x, -MAX_LEAD), SDL_min(room_max.x, MAX_LEAD));
-	*ahead_y = SDL_clamp(pending_y + dy, SDL_max(room_min.y, -MAX_LEAD), SDL_min(room_max.y, MAX_LEAD));
-	*moved_x = taken.x;
-	*moved_y = taken.y;
+		// With TYRIAN_INTERP_CHECK set, report how many pictures got a
+		// finger position of their own.
+		static int check = -1;
+		static unsigned int pictures, moved;
+		static float last_x, last_y;
+		if (check == -1)
+			check = SDL_getenv("TYRIAN_INTERP_CHECK") != NULL;
+		if (check)
+		{
+			moved += x != last_x || y != last_y;
+			last_x = x;
+			last_y = y;
+			if (++pictures % 400 == 0)
+			{
+				fprintf(stderr, "lead: %u of 400 pictures in a drag had a new finger position\n", moved);
+				moved = 0;
+			}
+		}
+	}
+	finger_short_reads = short_reads;  // Only the ticks' reads are counted.
+
+	// The picture shows the ship this far short of where the latest tick put
+	// it. The lead makes up for that, so the ship is drawn where the finger
+	// is. At its limit, the ship still moves evenly, at the game's speed.
+	const float back_x = taken.x * back, back_y = taken.y * back;
+	*lead_x = SDL_clamp(pending_x + dx + back_x, SDL_max(room_min.x + back_x, -(float)MAX_LEAD), SDL_min(room_max.x + back_x, (float)MAX_LEAD));
+	*lead_y = SDL_clamp(pending_y + dy + back_y, SDL_max(room_min.y + back_y, -(float)MAX_LEAD), SDL_min(room_max.y + back_y, (float)MAX_LEAD));
 }
 
 // The icon and caption that a button shows in a level. The icon is the sprite

@@ -150,14 +150,12 @@ static int whole_pixel(float position)
 	return (int)floorf(position + 0.5f);
 }
 
-static float lead_ahead_x, lead_ahead_y, lead_moved_x, lead_moved_y;
+static float lead_x, lead_y;
 
-void interp_lead(float ahead_x, float ahead_y, float moved_x, float moved_y)
+void interp_lead(float x, float y)
 {
-	lead_ahead_x = ahead_x;
-	lead_ahead_y = ahead_y;
-	lead_moved_x = moved_x;
-	lead_moved_y = moved_y;
+	lead_x = x;
+	lead_y = y;
 }
 
 static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
@@ -263,12 +261,6 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 			float moved_x = exact_x - (match->x + match->fraction);
 			float moved_y = y - match->y;
 
-			if (led)
-			{
-				moved_x -= lead_moved_x;
-				moved_y -= lead_moved_y;
-			}
-
 			if ((drawing->op == INTERP_OP_BG_ROW || drawing->op == INTERP_OP_BG_ROW_BLEND) &&
 			    (match->op == INTERP_OP_BG_ROW || match->op == INTERP_OP_BG_ROW_BLEND))
 			{
@@ -292,8 +284,8 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 
 		if (led)
 		{
-			exact_x += lead_ahead_x;
-			back_y -= lead_ahead_y;
+			exact_x += lead_x;
+			back_y -= lead_y;
 		}
 
 		draw(drawing, whole_pixel(exact_x), y - whole_pixel(back_y), surfaces[drawing->surface]);

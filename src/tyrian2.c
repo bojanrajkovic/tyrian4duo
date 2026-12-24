@@ -183,11 +183,11 @@ static bool show_frames_until_next_tick(void)
 		// that tick drew it. The two delays make the ship trail the finger by
 		// about a tick and a half. So the ship alone is drawn where the
 		// finger is now.
-		float ahead_x, ahead_y, moved_x, moved_y;
-		ios_touch_lead(&ahead_x, &ahead_y, &moved_x, &moved_y);
+		float lead_x, lead_y;
+		ios_touch_lead((tick_shown - frame_time) / shown_length, &lead_x, &lead_y);
 
 		const int flip = smoothies[9-1] ? -1 : 1;  // this filter shows the playfield upside down
-		interp_lead(ahead_x, flip * ahead_y, moved_x, flip * moved_y);
+		interp_lead(lead_x, flip * lead_y);
 #endif
 
 		SDL_Surface *const playfield = interp_render(1 - (tick_shown - frame_time) / shown_length);
