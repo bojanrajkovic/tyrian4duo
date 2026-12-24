@@ -171,6 +171,26 @@ bool ios_wait_frame(double *time)
 	return true;
 }
 
+void ios_match_screen_scale(SDL_Window *window)
+{
+	SDL_SysWMinfo info;
+	SDL_VERSION(&info.version);
+	SDL_Renderer *const renderer = SDL_GetRenderer(window);
+	CAMetalLayer *const layer = (__bridge CAMetalLayer *)SDL_RenderGetMetalLayer(renderer);
+	if (layer == nil || !SDL_GetWindowWMInfo(window, &info))
+		return;
+
+	const CGFloat scale = info.info.uikit.window.screen.nativeScale;
+	if (layer.contentsScale == scale)
+		return;
+
+	layer.contentsScale = scale;
+	layer.drawableSize = CGSizeMake(layer.bounds.size.width * scale, layer.bounds.size.height * scale);
+
+	// The renderer's viewport still has the old size.
+	SDL_RenderSetViewport(renderer, NULL);
+}
+
 void ios_init_window(SDL_Window *window)
 {
 	[NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillChangeFrameNotification object:nil queue:nil usingBlock:^(NSNotification *note) {

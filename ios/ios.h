@@ -45,6 +45,14 @@ void ios_saves_start(void);
 // foreground.
 void ios_saves_sync(void);
 
+// Sets the renderer's scale, the number of pixels it draws in a point, to the
+// scale of the window's screen. SDL sets the scale once, from the screen
+// that's on when SDL creates the renderer. iPhone Duo's two screens have
+// different scales, so without this function the renderer draws at the other
+// screen's resolution after a fold or an unfold. Call it before reading the
+// renderer's output size.
+void ios_match_screen_scale(SDL_Window *window);
+
 // Translates a finger event into the mouse and keyboard events the engine
 // already handles, and pushes them onto the SDL event queue.
 void ios_touch_event(const SDL_TouchFingerEvent *finger);

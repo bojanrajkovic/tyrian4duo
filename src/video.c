@@ -480,6 +480,8 @@ static void scale_and_flip(SDL_Surface *src_surface)
 	SDL_QueryTexture(texture, NULL, NULL, &texture_w, &texture_h);
 
 #ifdef __IPHONEOS__
+	ios_match_screen_scale(main_window);
+
 	int win_w, win_h;
 	SDL_GetRendererOutputSize(main_window_renderer, &win_w, &win_h);
 	piece_count = ios_layout(pieces, win_w, win_h);
