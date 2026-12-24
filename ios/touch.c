@@ -259,12 +259,27 @@ enum { SHORTEST_PRESS_MS = 60 };
 static Uint32 press_time;
 static bool release_waiting;
 
+// A level reads its keys once a tick, so a button's key waits the same way.
+static Uint32 key_press_time[BUTTON_COUNT];
+static bool key_release_waiting[BUTTON_COUNT];
+
 void ios_touch_poll(void)
 {
-	if (release_waiting && SDL_GetTicks() - press_time >= SHORTEST_PRESS_MS)
+	const Uint32 now = SDL_GetTicks();
+
+	if (release_waiting && now - press_time >= SHORTEST_PRESS_MS)
 	{
 		release_waiting = false;
 		push_mouse_button(false);
+	}
+
+	for (int i = 0; i < BUTTON_COUNT; ++i)
+	{
+		if (key_release_waiting[i] && now - key_press_time[i] >= SHORTEST_PRESS_MS)
+		{
+			key_release_waiting[i] = false;
+			push_key(i, false);
+		}
 	}
 }
 
@@ -304,7 +319,13 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 			{
 				button_held[i] = true;
 				button_finger[i] = finger->fingerId;
+				if (key_release_waiting[i])
+				{
+					key_release_waiting[i] = false;
+					push_key(i, false);
+				}
 				push_key(i, true);
+				key_press_time[i] = SDL_GetTicks();
 				return;
 			}
 		}
@@ -348,7 +369,8 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 			if (button_held[i] && finger->fingerId == button_finger[i])
 			{
 				button_held[i] = false;
-				push_key(i, false);
+				key_release_waiting[i] = true;
+				ios_touch_poll();
 				return;
 			}
 		}
