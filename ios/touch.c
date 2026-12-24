@@ -53,6 +53,18 @@ static float drag_x, drag_y;  // the position the ship has followed to, in rende
 // How far the finger has dragged that the ship hasn't moved yet, in game pixels.
 static float pending_x, pending_y;
 
+// ios_touch_take_drag saves these on each tick for the pictures shown until
+// the next tick:
+// - `taken`: how far the tick moved the ship.
+// - `room_min`, `room_max`: how much farther the ship can go in each direction.
+// - `taken_at`: when the tick took the drag, in SDL_GetTicks milliseconds.
+static SDL_Point taken, room_min, room_max;
+static Uint32 taken_at;
+
+// A tick took the drag no longer ago than this while a level is running,
+// at any game speed.
+enum { TAKEN_RECENTLY_MS = 150 };
+
 // The farthest a drag moves the ship in a tick. The mouse can move it this far.
 enum { MAX_DRAG = 12 };
 
@@ -338,7 +350,14 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 			// Move the pointer here without reporting motion, then press.
 			drag_x = x;
 			drag_y = y;
-			pending_x = pending_y = 0;
+
+			// While ticks are reading the drag, the ship is still on its
+			// way to where the last drag left it, and it's drawn ahead of
+			// the game's position. Keep that distance so it doesn't jump
+			// back. Otherwise the distance is left from before a pause or
+			// from another level.
+			if (SDL_GetTicks() - taken_at > TAKEN_RECENTLY_MS)
+				pending_x = pending_y = 0;
 			if (release_waiting)
 			{
 				release_waiting = false;
@@ -387,14 +406,6 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 		break;
 	}
 }
-
-// ios_touch_take_drag saves these on each tick for the pictures shown until
-// the next tick:
-// - `taken`: how far the tick moved the ship.
-// - `room_min`, `room_max`: how much farther the ship can go in each direction.
-// - `taken_at`: when the tick took the drag, in SDL_GetTicks milliseconds.
-static SDL_Point taken, room_min, room_max;
-static Uint32 taken_at;
 
 // The farthest the ship is drawn from the game's position for it, in game
 // pixels. The game's position catches up by at most MAX_DRAG a tick, and the
@@ -463,19 +474,20 @@ void ios_touch_lead(float back, float *lead_x, float *lead_y)
 
 	// No tick reads the drag while the level is paused or ending, or after
 	// the ship is gone. The pictures then draw the ship at the game's position.
-	if (!mouseRelativeEnabled || endLevel || SDL_GetTicks() - taken_at > 150)
+	if (!mouseRelativeEnabled || endLevel || SDL_GetTicks() - taken_at > TAKEN_RECENTLY_MS)
 		return;
 
-	// The system holds touches until the game asks for events, and the ticks
-	// ask once each. Ask for every picture too. Otherwise all the pictures of
-	// a tick get the same finger position, and the ship moves once a tick.
+	// The system holds touches until the game asks for events, and a tick
+	// asks once. Each picture asks too. Otherwise every picture of a tick
+	// reads the same finger position, and the ship moves once a tick.
 	SDL_PumpEvents();
 
 	float dx = 0, dy = 0;
 
-	// Like a tick, a picture reads the finger far enough in the past that a
-	// moving finger already has a sample after that time. The newest sample
-	// is a different age for each picture.
+	// Like a tick, a picture reads where the finger was finger_lag() seconds
+	// ago, because a moving finger already has a sample after that time. A
+	// read at the current time would return the newest sample, which is a
+	// different age for each picture.
 	int output_w, output_h;
 	float x, y;
 	const unsigned int short_reads = finger_short_reads;
