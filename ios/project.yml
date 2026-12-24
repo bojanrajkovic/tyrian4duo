@@ -11,6 +11,8 @@ targets:
     platform: iOS
     sources:
       - path: ../src
+        excludes:
+          - video_scale_hqNx.c  # the renderer enlarges the picture
       - path: scene.m
       - path: touch.c
       - path: ../data

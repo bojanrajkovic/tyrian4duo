@@ -1352,8 +1352,10 @@ level_loop:
 	}
 
 	if (starActive || astralDuration > 0)
+	{
 		update_and_draw_starfield(VGAScreen, starfield_speed);
 		interp_sync();
+	}
 
 	if (processorType > 1 && smoothies[5-1])
 	{

@@ -141,7 +141,9 @@ void setupMenu(void)
 		[MENU_SETUP] = {
 			.header = "Setup",
 			.items = {
+#ifndef __IPHONEOS__
 				{ MENU_ITEM_GRAPHICS, "Graphics...", "Change the graphics settings." },
+#endif
 				{ MENU_ITEM_SOUND, "Sound...", "Change the sound settings." },
 				{ MENU_ITEM_JUKEBOX, "Jukebox", "Listen to the music of Tyrian." },
 				// { MENU_ITEM_DESTRUCT, "Destruct", "Play a bonus mini-game." },
