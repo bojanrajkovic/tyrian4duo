@@ -32,6 +32,17 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 // no tick is taking the drag, such as when the level is paused.
 void ios_touch_lead(float back, float *lead_x, float *lead_y);
 
+// Finds the app's iCloud Drive folder and brings the save file into agreement
+// with the copy there. Call it once, before the game first reads the save
+// file. Without iCloud it does nothing, and neither does ios_saves_sync.
+void ios_saves_start(void);
+
+// Brings the save file and its copy in iCloud Drive into agreement: the one
+// that changed since they last agreed replaces the other. If the save file is
+// replaced, the game's save slots are read again. Call it after the game
+// writes the save file and when the app returns to the foreground.
+void ios_saves_sync(void);
+
 // Translates a finger event into the mouse and keyboard events the engine
 // already handles, and pushes them onto the SDL event queue.
 void ios_touch_event(const SDL_TouchFingerEvent *finger);

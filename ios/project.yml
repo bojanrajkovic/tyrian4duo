@@ -9,6 +9,8 @@ targets:
   OpenTyrian2000:
     type: application
     platform: iOS
+    # A scheme in the project itself. Xcode's tools list only those.
+    scheme: {}
     sources:
       - path: ../src
         excludes:
@@ -16,6 +18,8 @@ targets:
       - path: scene.m
       - path: touch.c
       - path: finger.c
+      - path: saves.m
+      - path: savesync.c
       - path: Assets.xcassets
       - path: ../data
         type: folder
@@ -56,11 +60,29 @@ targets:
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"
         MARKETING_VERSION: "2000.20250408"
-        CURRENT_PROJECT_VERSION: 1
+        CURRENT_PROJECT_VERSION: 2
+    entitlements:
+      path: OpenTyrian2000.entitlements
+      properties:
+        # saves.m keeps a copy of the save file in the app's iCloud Drive
+        # folder.
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.coderinserepeat.opentyrian2000
+        com.apple.developer.icloud-services:
+          - CloudDocuments
+        com.apple.developer.ubiquity-container-identifiers:
+          - iCloud.com.coderinserepeat.opentyrian2000
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: OpenTyrian2000
+        # Shows the app's iCloud Drive folder in the Files app and on a Mac.
+        # The system reads this only when CURRENT_PROJECT_VERSION changes.
+        NSUbiquitousContainers:
+          iCloud.com.coderinserepeat.opentyrian2000:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: OpenTyrian2000
+            NSUbiquitousContainerSupportedFolderLevels: Any
         UILaunchScreen: {}
         UIStatusBarHidden: true
         # scene.m's UIApplication subclass, which tells SDL the interface's

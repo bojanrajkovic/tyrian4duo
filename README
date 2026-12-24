@@ -33,7 +33,21 @@ Xcode copies data/ into the app. Saved games and settings go in the app's
 Documents folder.
 
 To run on a device, set DEVELOPMENT_TEAM in ios/project.yml to your own team
-and run xcodegen again.
+and run xcodegen again. The app has the iCloud capability, so Xcode needs an
+account for that team in its Accounts settings to sign it.
+
+With iCloud Drive on, the app keeps a copy of the save file, tyrian.sav, in an
+OpenTyrian2000 folder in iCloud Drive. The Files app and a Mac show that
+folder, and the desktop game reads the same file. When the copy changes on
+another device, the app takes it and reads its save slots again. When both the
+copy and the device's own file have changed, the copy wins, and the device's
+file is saved beside it as "tyrian (replaced <time>).sav". Rename that file to
+tyrian.sav to get its saves back. The settings files stay on the device.
+ios/savesync_test.c checks which file replaces the other; its first lines say
+how to run it.
+
+When iOS ends the app during a level, the next launch opens the shop before
+that level, with the ship as it was when the level began.
 
 The iOS app has no Graphics menu and no software scalers: the renderer enlarges
 the picture to fit the window at 4:3. It always plays at Pentium detail, so

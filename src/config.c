@@ -31,6 +31,10 @@
 #include "video.h"
 #include "video_scale.h"
 
+#ifdef __IPHONEOS__
+#include "ios.h"
+#endif
+
 #include <stdio.h>
 #include <sys/stat.h>
 
@@ -806,66 +810,13 @@ Uint8 joyButtonAssign[4] = {1, 4, 5, 5};
 Uint8 inputDevice_ = 0, jConfigure = 0, midiPort = 1;
 bool configuration_loaded = false;
 
-void JE_loadConfiguration(void)
+void JE_loadSaveFile(void)
 {
 	FILE *fi;
 	int z;
 	JE_byte *p;
 	int y;
-	
-	fi = dir_fopen_warn(get_user_directory(), "tyrian.cfg", "rb");
-	if (fi && ftell_eof(fi) == 28)
-	{
-		background2 = 0;
-		fread_bool_die(&background2, fi);
-		fread_u8_die(&gameSpeed, 1, fi);
-		
-		fread_u8_die(&inputDevice_, 1, fi);
-		fread_u8_die(&jConfigure, 1, fi);
-		
-		fread_u8_die(&versionNum, 1, fi);
-		
-		fread_u8_die(&processorType, 1, fi);
-		fread_u8_die(&midiPort, 1, fi);
-		fread_u8_die(&soundEffects, 1, fi);
-		fread_u8_die(&gammaCorrection, 1, fi);
-		fread_s8_die(&difficultyLevel, 1, fi);
-		
-		fread_u8_die(joyButtonAssign, 4, fi);
-		
-		fread_u16_die(&tyrMusicVolume, 1, fi);
-		fread_u16_die(&fxVolume, 1, fi);
-		
-		fread_u8_die(inputDevice, 2, fi);
 
-		fread_u8_die(dosKeySettings, 8, fi);
-		
-		fclose(fi);
-	}
-	else
-	{
-		printf("\nInvalid or missing TYRIAN.CFG! Continuing using defaults.\n\n");
-		
-		soundEffects = 1;
-		memcpy(&dosKeySettings, &defaultDosKeySettings, sizeof(dosKeySettings));
-		background2 = true;
-		tyrMusicVolume = 191;
-		fxVolume = 191;
-		gammaCorrection = 0;
-		processorType = 3;
-		gameSpeed = 4;
-		versionNum = 3;
-	}
-	
-	load_opentyrian_config();
-	
-	if (tyrMusicVolume > 255)
-		tyrMusicVolume = 255;
-	if (fxVolume > 255)
-		fxVolume = 255;
-	
-	set_volume(tyrMusicVolume, fxVolume);
-	
 	fi = dir_fopen_warn(get_user_directory(), "tyrian.sav", "rb");
 	if (fi)
 	{
@@ -948,6 +899,7 @@ void JE_loadConfiguration(void)
 				t2kHighScores[z][y].score = SDL_SwapLE32(t2kHighScores[z][y].score);
 
 				fread_u8_die(&len, 1, fi);
+				len = MIN(len, 29);
 				fread_die(t2kHighScores[z][y].playerName, 1, 29, fi);
 
 				t2kHighScores[z][y].playerName[len] = '\0';
@@ -965,6 +917,7 @@ void JE_loadConfiguration(void)
 
 				fseek(fi, 4, SEEK_CUR); // Unknown long int that seems to have no effect
 				fread_u8_die(&len, 1, fi);
+				len = MIN(len, 29);
 
 				fread_die(t2kHighScores[z][y].playerName, 1, 29, fi);
 				t2kHighScores[z][y].playerName[len] = '\0';
@@ -1029,7 +982,71 @@ void JE_loadConfiguration(void)
 			}
 		}
 	}
+}
+
+void JE_loadConfiguration(void)
+{
+	FILE *fi;
 	
+	fi = dir_fopen_warn(get_user_directory(), "tyrian.cfg", "rb");
+	if (fi && ftell_eof(fi) == 28)
+	{
+		background2 = 0;
+		fread_bool_die(&background2, fi);
+		fread_u8_die(&gameSpeed, 1, fi);
+		
+		fread_u8_die(&inputDevice_, 1, fi);
+		fread_u8_die(&jConfigure, 1, fi);
+		
+		fread_u8_die(&versionNum, 1, fi);
+		
+		fread_u8_die(&processorType, 1, fi);
+		fread_u8_die(&midiPort, 1, fi);
+		fread_u8_die(&soundEffects, 1, fi);
+		fread_u8_die(&gammaCorrection, 1, fi);
+		fread_s8_die(&difficultyLevel, 1, fi);
+		
+		fread_u8_die(joyButtonAssign, 4, fi);
+		
+		fread_u16_die(&tyrMusicVolume, 1, fi);
+		fread_u16_die(&fxVolume, 1, fi);
+		
+		fread_u8_die(inputDevice, 2, fi);
+
+		fread_u8_die(dosKeySettings, 8, fi);
+		
+		fclose(fi);
+	}
+	else
+	{
+		printf("\nInvalid or missing TYRIAN.CFG! Continuing using defaults.\n\n");
+		
+		soundEffects = 1;
+		memcpy(&dosKeySettings, &defaultDosKeySettings, sizeof(dosKeySettings));
+		background2 = true;
+		tyrMusicVolume = 191;
+		fxVolume = 191;
+		gammaCorrection = 0;
+		processorType = 3;
+		gameSpeed = 4;
+		versionNum = 3;
+	}
+	
+	load_opentyrian_config();
+	
+	if (tyrMusicVolume > 255)
+		tyrMusicVolume = 255;
+	if (fxVolume > 255)
+		fxVolume = 255;
+	
+	set_volume(tyrMusicVolume, fxVolume);
+	
+#ifdef __IPHONEOS__
+	ios_saves_start();
+#endif
+
+	JE_loadSaveFile();
+
 	JE_initProcessorType();
 	configuration_loaded = true;
 }
@@ -1160,6 +1177,10 @@ void JE_saveConfiguration(void)
 		fsync(fileno(f));
 #endif
 		fclose(f);
+
+#ifdef __IPHONEOS__
+		ios_saves_sync();
+#endif
 	}
 	
 	JE_decryptSaveTemp();
