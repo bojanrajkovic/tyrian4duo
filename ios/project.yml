@@ -15,6 +15,7 @@ targets:
           - video_scale_hqNx.c  # the renderer enlarges the picture
       - path: scene.m
       - path: touch.c
+      - path: finger.c
       - path: Assets.xcassets
       - path: ../data
         type: folder

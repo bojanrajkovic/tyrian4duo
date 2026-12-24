@@ -21,6 +21,7 @@ bool ios_wait_frame(double *time);
 // Gives how far, in game pixels, the ship should move this tick to follow the
 // finger that drags it, and keeps what's left for later ticks. The limits are
 // how far the ship can go in each direction; a drag past one is forgotten.
+// Call it once every tick of a level.
 void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, int *dy);
 
 // Translates a finger event into the mouse and keyboard events the engine

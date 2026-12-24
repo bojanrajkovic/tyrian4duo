@@ -13,8 +13,12 @@
 #include "ios.h"
 
 #include "config.h"
+#include "finger.h"
 #include "keyboard.h"
+#include "nortsong.h"
 #include "video.h"
+
+#include <QuartzCore/CABase.h>
 
 enum
 {
@@ -34,7 +38,7 @@ static SDL_FingerID button_finger[BUTTON_COUNT];
 
 static bool dragging;
 static SDL_FingerID drag_finger;
-static float drag_x, drag_y;  // last position, in renderer pixels
+static float drag_x, drag_y;  // the position the ship has followed to, in renderer pixels
 
 // How far the finger has dragged that the ship hasn't moved yet, in game pixels.
 static float pending_x, pending_y;
@@ -208,6 +212,18 @@ static void push_mouse_button(bool down)
 	SDL_PushEvent(&ev);
 }
 
+// Adds the way from where the ship has followed the finger to a new position.
+static void drag_to(float x, float y)
+{
+	float dx = x - drag_x, dy = y - drag_y;
+	scaleWindowDistanceToScreen(&dx, &dy);
+	pending_x += dx;
+	pending_y += dy;
+
+	drag_x = x;
+	drag_y = y;
+}
+
 void ios_touch_event(const SDL_TouchFingerEvent *finger)
 {
 	int output_w, output_h;
@@ -254,18 +270,11 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 	case SDL_FINGERMOTION:
 		if (dragging && finger->fingerId == drag_finger)
 		{
-			if (mouseRelativeEnabled)
+			// In a level, each tick reads where the finger is instead.
+			if (!mouseRelativeEnabled)
 			{
-				float dx = x - drag_x, dy = y - drag_y;
-				scaleWindowDistanceToScreen(&dx, &dy);
-				pending_x += dx;
-				pending_y += dy;
-
 				drag_x = x;
 				drag_y = y;
-			}
-			else
-			{
 				push_mouse_motion(x, y);
 			}
 		}
@@ -284,6 +293,9 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 
 		if (dragging && finger->fingerId == drag_finger)
 		{
+			if (mouseRelativeEnabled)
+				drag_to(x, y);
+
 			dragging = false;
 			push_mouse_button(false);
 		}
@@ -308,6 +320,18 @@ static int take_drag(float *pending, int min, int max)
 
 void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, int *dy)
 {
+	// Finger events only say where the finger was when the game last asked,
+	// which is a different length of time ago on each tick.
+	const double time = finger_tick_time(CACurrentMediaTime(), delayTime(frameCountMax) / 1000.0);
+
+	int output_w, output_h;
+	float x, y;
+	if (dragging && finger_position(drag_finger, time, &x, &y) &&
+	    SDL_GetRendererOutputSize(SDL_GetRenderer(main_window), &output_w, &output_h) == 0)
+	{
+		drag_to(x * output_w, y * output_h);
+	}
+
 	*dx = take_drag(&pending_x, min_x, max_x);
 	*dy = take_drag(&pending_y, min_y, max_y);
 }

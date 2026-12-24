@@ -6,7 +6,9 @@
 // shortcut: glue for SDL2's missing scene support, delete if the engine moves to SDL3.
 
 #import <UIKit/UIKit.h>
+#import <UIKit/UIGestureRecognizerSubclass.h>
 
+#include "finger.h"
 #include "ios.h"
 
 #include "SDL_syswm.h"
@@ -35,6 +37,38 @@ static CGRect keyboardFrame;
 - (void)sceneDidEnterBackground:(UIScene *)scene { SDL_OnApplicationDidEnterBackground(); }
 - (void)sceneWillEnterForeground:(UIScene *)scene { SDL_OnApplicationWillEnterForeground(); }
 - (void)sceneDidBecomeActive:(UIScene *)scene { SDL_OnApplicationDidBecomeActive(); }
+
+@end
+
+// Records when the screen sensed each finger position. SDL's finger events
+// carry the time the game asked for events instead, which is once a tick.
+// A recognizer that never recognizes anything sees every touch in its view
+// and leaves them all for the view.
+@interface TyrianFingerRecorder : UIGestureRecognizer
+@end
+
+@implementation TyrianFingerRecorder
+
+- (void)record:(NSSet<UITouch *> *)touches event:(UIEvent *)event first:(BOOL)first
+{
+	const CGSize size = self.view.bounds.size;
+
+	for (UITouch *touch in touches)
+	{
+		// One event can hold several positions sensed since the last one.
+		for (UITouch *sample in [event coalescedTouchesForTouch:touch] ?: @[ touch ])
+		{
+			const CGPoint point = [sample locationInView:self.view];
+			// SDL names a finger by its touch's address, and gives its
+			// position as a fraction of the view.
+			finger_sample((long long)(size_t)touch, sample.timestamp, point.x / size.width, point.y / size.height, first);
+		}
+	}
+}
+
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { [self record:touches event:event first:YES]; }
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { [self record:touches event:event first:NO]; }
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { [self record:touches event:event first:NO]; }
 
 @end
 
@@ -125,6 +159,11 @@ void ios_init_window(SDL_Window *window)
 		[[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
 
 	info.info.uikit.window.windowScene = connectedScene;
+
+	TyrianFingerRecorder *recorder = [[TyrianFingerRecorder alloc] init];
+	recorder.cancelsTouchesInView = NO;
+	recorder.delaysTouchesEnded = NO;
+	[info.info.uikit.window addGestureRecognizer:recorder];
 
 	start_frame_clock();
 }

@@ -61,6 +61,10 @@ draws in-between frames at the display's refresh rate, up to 120 Hz. Set the
 TYRIAN_INTERP_CHECK environment variable to print the tick and frame rates and
 to check each tick's replay against the frame the game drew.
 
+Each tick reads the finger's position at a time exactly one tick after the
+last, so an even drag moves the ship evenly. ios/finger_test.c checks this;
+its first lines say how to run it.
+
 == Keyboard Controls ===========================================================
 
 alt-enter      -- toggle full-screen
