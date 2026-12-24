@@ -208,8 +208,8 @@ void JE_loadConfiguration(void);
 // defaults when the file is missing.
 void JE_loadSaveFile(void);
 
-// Returns true if the save slots at the start of a save file's contents pass
-// their checksums. `file` holds at least SIZEOF_SAVEGAMETEMP bytes.
+// Returns true if the save slots at the start of `file` pass their checksums.
+// `file` points to a save file's contents, at least SIZEOF_SAVEGAMETEMP bytes.
 bool JE_saveFileValid(const JE_byte *file);
 void JE_saveConfiguration(void);
 

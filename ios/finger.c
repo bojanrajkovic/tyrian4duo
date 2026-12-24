@@ -44,9 +44,9 @@ void finger_delivered(double age, double period)
 
 	// Most deliveries wait for the game to ask for events and so are older
 	// than this. Drift up slowly in case the system has become slower, but no
-	// further than the starting value. A session on the phone had every age
-	// above 100 ms while the controls felt normal, so an age that large says
-	// more about the measurement than about the finger.
+	// further than SLOWEST_DELIVERY. The phone can measure every age above
+	// 100 ms while the controls feel normal, so an age that large is a
+	// measurement error.
 	if (age < freshest)
 		freshest = age;
 	else

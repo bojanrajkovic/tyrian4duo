@@ -29,10 +29,10 @@ static NSDate *listed_at;
 
 // shortcut: after an install, a restore from a backup, or a sign-in to iCloud,
 // the first listing can be empty for a moment before the server's listing
-// arrives, and the query doesn't report whether a listing came from the
-// server. The app waits this long after each launch's first listing before it
-// treats an empty listing as an empty folder. Replace this wait with a server
-// check if a sync ever uploads over another phone's file. In that case the
+// arrives. The query doesn't report whether a listing came from the server, so
+// the app waits this long after each launch's first listing before it treats
+// an empty listing as an empty folder. Replace this wait with a server check
+// if a sync ever uploads over another phone's file. In that case the
 // system keeps the replaced file as a conflict version, and
 // keep_conflict_versions saves it as a file of its own.
 static const NSTimeInterval EMPTY_LISTING_GRACE = 10;
@@ -76,8 +76,8 @@ static NSData *read_remote(NSURL *url)
 
 // Writes a file in the iCloud Drive folder. `replaced` is the contents that
 // the caller read from the file, or nil if there was no file. If the system
-// has changed the file since that read, this function leaves it as it is and
-// returns false, so that a version this app hasn't read is never overwritten.
+// has changed the file since that read, this function returns false without
+// writing, so that the app never overwrites a version that it hasn't read.
 static bool write_remote(NSURL *url, NSData *data, NSData *replaced)
 {
 	__block bool written = false;
@@ -178,9 +178,9 @@ static bool sync_files(void)
 		return false;
 	}
 
-	// The game exits when it reads a save file whose size isn't
-	// TYRIAN_SAV_SIZE, such as a save file from the original Tyrian, or one
-	// that fails its checksums. Leave such a remote file alone.
+	// The game exits when it reads a save file that fails its checksums or
+	// whose size isn't TYRIAN_SAV_SIZE, such as a save file from the original
+	// Tyrian. Leave such a remote file alone.
 	if (remote != nil && (remote.length != TYRIAN_SAV_SIZE || !JE_saveFileValid(remote.bytes)))
 	{
 		SDL_Log("saves: the file in iCloud Drive isn't a valid Tyrian 2000 save file (%lu bytes)", (unsigned long)remote.length);
@@ -280,10 +280,11 @@ void ios_saves_start(void)
 	query.predicate = [NSPredicate predicateWithFormat:@"%K == %@", NSMetadataItemFSNameKey, save_name];
 
 	// The main thread's run loop delivers these notifications while the game
-	// reads its events. Each one calls JE_saveConfiguration, which writes the
-	// save file and then syncs. A plain sync could replace the save file and
-	// lose the high scores and unlocked ships that are only in memory. Once
-	// they're written, a sync that takes the remote file keeps them in a copy.
+	// reads its events. Each handler calls JE_saveConfiguration, which writes
+	// the save file and then syncs. Calling ios_saves_sync alone could replace
+	// the save file and lose the high scores and unlocked ships that are only
+	// in memory. After the write, a sync that replaces the save file with the
+	// remote file first saves the replaced file under another name.
 	NSNotificationCenter *const center = NSNotificationCenter.defaultCenter;
 	[center addObserverForName:NSMetadataQueryDidFinishGatheringNotification object:query queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
 		listed_at = [NSDate date];
@@ -298,8 +299,8 @@ void ios_saves_start(void)
 	[center addObserverForName:NSMetadataQueryDidUpdateNotification object:query queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
 		// The query also reports this app's own uploads, often while a level
 		// is running. Only a remote file that differs from the base needs a
-		// sync, and another thread can find that out without holding up a
-		// picture.
+		// sync. A background thread compares the two, because reading the
+		// remote file on the main thread could delay a picture.
 		dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
 			NSData *const remote = read_remote(remote_url());
 			if (remote != nil && [remote isEqualToData:[NSData dataWithContentsOfURL:base_url()]])

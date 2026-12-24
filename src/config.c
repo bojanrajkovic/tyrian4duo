@@ -1134,7 +1134,7 @@ void JE_saveConfiguration(void)
 		memcpy(p, &tempSaveFile.highScoreDiff, sizeof(JE_byte)); p++;
 	}
 	
-	// Low byte first, as JE_loadSaveFile reads it.
+	// JE_loadSaveFile reads the low byte first, so write it first.
 	saveTemp[SIZEOF_SAVEGAMETEMP - 6] = editorLevel;
 	saveTemp[SIZEOF_SAVEGAMETEMP - 5] = editorLevel >> 8;
 	
@@ -1197,8 +1197,8 @@ void JE_saveConfiguration(void)
 	JE_decryptSaveTemp();
 
 #ifdef __IPHONEOS__
-	// After the decryption, because a sync that replaces the save file reads
-	// it into saveTemp.
+	// The sync runs after the decryption because a sync that replaces the
+	// save file calls JE_loadSaveFile, which leaves saveTemp decrypted.
 	ios_saves_sync();
 #endif
 	
