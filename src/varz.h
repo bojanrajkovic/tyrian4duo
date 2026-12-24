@@ -347,6 +347,10 @@ void JE_drawArmor(void);
 
 JE_word JE_portConfigs(void);
 
+// Whether the button that changes the rear weapon's mode fires the special
+// weapon instead, as it does on iOS when the rear weapon has no second mode.
+bool modeButtonFiresSpecial(void);
+
 /*SuperPixels*/
 void JE_doSP(JE_word x, JE_word y, JE_word num, JE_byte explowidth, JE_byte color);
 void JE_drawSP(void);

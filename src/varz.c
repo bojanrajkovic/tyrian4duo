@@ -753,11 +753,20 @@ void JE_doSpecialShot(JE_byte playerNum, uint *armor, uint *shield)
 	if (playerNum == 1 && player[0].items.special > 0)
 	{  /*Main Begin*/
 
-		if (superArcadeMode > 0 && (button[2-1] || button[3-1]))
+#ifdef __IPHONEOS__
+		// The special weapon fires on a new press of the fire button, and by
+		// touch that means lifting the finger that steers. So the mode button
+		// fires it too, when it has no mode to change.
+		const bool modeButton = button[4-1] && modeButtonFiresSpecial();
+#else
+		const bool modeButton = false;
+#endif
+
+		if (modeButton || (superArcadeMode > 0 && (button[2-1] || button[3-1])))
 		{
 			fireButtonHeld = false;
 		}
-		if (!button[1-1] && !(superArcadeMode != SA_NONE && (button[2-1] || button[3-1])))
+		if (!button[1-1] && !modeButton && !(superArcadeMode != SA_NONE && (button[2-1] || button[3-1])))
 		{
 			fireButtonHeld = false;
 		}
@@ -1108,6 +1117,13 @@ JE_word JE_portConfigs(void)
 {
 	const uint player_index = twoPlayerMode ? 1 : 0;
 	return tempW = weaponPort[player[player_index].items.weapon[REAR_WEAPON].id].opnum;
+}
+
+bool modeButtonFiresSpecial(void)
+{
+	// The super arcade ships swap between two special weapons with the button.
+	return player[0].items.special > 0 && superArcadeMode == SA_NONE &&
+	       weaponPort[player[0].items.weapon[REAR_WEAPON].id].opnum < 2;
 }
 
 void JE_drawShield(void)
