@@ -27,14 +27,14 @@ static NSMetadataQuery *query;
 // When the query first finished listing the folder, or nil before that.
 static NSDate *listed_at;
 
-// shortcut: a new install's first listing can be empty for a moment before the
-// server's listing arrives, and the query doesn't report whether a listing
-// came from the server. A phone whose local file has never agreed with the
-// remote file waits this long after the first listing before it treats an
-// empty listing as an empty folder. Replace this wait with a server check if a
-// first sync ever uploads over another phone's file. In that case the system
-// keeps the replaced file as a conflict version, and keep_conflict_versions
-// saves it as a file of its own.
+// shortcut: after an install, a restore from a backup, or a sign-in to iCloud,
+// the first listing can be empty for a moment before the server's listing
+// arrives, and the query doesn't report whether a listing came from the
+// server. The app waits this long after each launch's first listing before it
+// treats an empty listing as an empty folder. Replace this wait with a server
+// check if a sync ever uploads over another phone's file. In that case the
+// system keeps the replaced file as a conflict version, and
+// keep_conflict_versions saves it as a file of its own.
 static const NSTimeInterval EMPTY_LISTING_GRACE = 10;
 
 static NSURL *local_url(void)
@@ -74,15 +74,21 @@ static NSData *read_remote(NSURL *url)
 	return data;
 }
 
-static bool write_remote(NSURL *url, NSData *data)
+// Writes a file in the iCloud Drive folder. `replaced` is the contents that
+// the caller read from the file, or nil if there was no file. If the system
+// has changed the file since that read, this function leaves it as it is and
+// returns false, so that a version this app hasn't read is never overwritten.
+static bool write_remote(NSURL *url, NSData *data, NSData *replaced)
 {
 	__block bool written = false;
 	NSFileCoordinator *const coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
 	[coordinator coordinateWritingItemAtURL:url
-	                                options:NSFileCoordinatorWritingForReplacing
+	                                options:0
 	                                  error:NULL
 	                             byAccessor:^(NSURL *actual) {
-		written = [data writeToURL:actual atomically:YES];
+		NSData *const current = [NSData dataWithContentsOfURL:actual];
+		if (current == replaced || [current isEqualToData:replaced])
+			written = [data writeToURL:actual atomically:YES];
 	}];
 	return written;
 }
@@ -97,7 +103,7 @@ static bool keep_copy(NSData *data, NSDate *date)
 	formatter.dateFormat = @"yyyy-MM-dd HH.mm.ss";
 
 	NSString *const name = [NSString stringWithFormat:@"tyrian (replaced %@).sav", [formatter stringFromDate:date]];
-	const bool kept = write_remote([remote_folder URLByAppendingPathComponent:name], data);
+	const bool kept = write_remote([remote_folder URLByAppendingPathComponent:name], data, nil);
 
 	SDL_Log("saves: %s a replaced save file as \"%s\"", kept ? "kept" : "couldn't keep", name.UTF8String);
 	return kept;
@@ -117,7 +123,7 @@ static void keep_conflict_versions(void)
 	bool all_kept = true;
 	for (NSFileVersion *version in versions)
 	{
-		NSData *const data = [NSData dataWithContentsOfURL:version.URL];
+		NSData *const data = read_remote(version.URL);
 		if (data != nil && keep_copy(data, version.modificationDate ?: [NSDate date]))
 			version.resolved = YES;
 		else
@@ -128,7 +134,7 @@ static void keep_conflict_versions(void)
 		[NSFileVersion removeOtherVersionsOfItemAtURL:url error:NULL];
 }
 
-static RemoteState remote_state(bool have_base)
+static RemoteState remote_state(void)
 {
 	NSURL *const url = remote_url();
 
@@ -142,7 +148,7 @@ static RemoteState remote_state(bool have_base)
 	else if (query.resultCount == 0)
 	{
 		// The query's listing is empty. See EMPTY_LISTING_GRACE.
-		const bool settled = listed_at != nil && (have_base || -listed_at.timeIntervalSinceNow >= EMPTY_LISTING_GRACE);
+		const bool settled = listed_at != nil && -listed_at.timeIntervalSinceNow >= EMPTY_LISTING_GRACE;
 		return settled ? REMOTE_ABSENT : REMOTE_NOT_DOWNLOADED;
 	}
 
@@ -164,7 +170,7 @@ static bool sync_files(void)
 	NSData *const local = [NSData dataWithContentsOfURL:local_url()];
 	NSData *const base = [NSData dataWithContentsOfURL:base_url()];
 
-	const RemoteState state = remote_state(base != nil);
+	const RemoteState state = remote_state();
 	NSData *const remote = state == REMOTE_PRESENT ? read_remote(remote_url()) : nil;
 	if (state == REMOTE_PRESENT && remote == nil)
 	{
@@ -173,11 +179,11 @@ static bool sync_files(void)
 	}
 
 	// The game exits when it reads a save file whose size isn't
-	// TYRIAN_SAV_SIZE, such as a save file from the original Tyrian. Leave a
-	// remote file of any other size alone.
-	if (remote != nil && remote.length != TYRIAN_SAV_SIZE)
+	// TYRIAN_SAV_SIZE, such as a save file from the original Tyrian, or one
+	// that fails its checksums. Leave such a remote file alone.
+	if (remote != nil && (remote.length != TYRIAN_SAV_SIZE || !JE_saveFileValid(remote.bytes)))
 	{
-		SDL_Log("saves: the file in iCloud Drive isn't a Tyrian 2000 save file (%lu bytes)", (unsigned long)remote.length);
+		SDL_Log("saves: the file in iCloud Drive isn't a valid Tyrian 2000 save file (%lu bytes)", (unsigned long)remote.length);
 		return false;
 	}
 
@@ -195,7 +201,7 @@ static bool sync_files(void)
 		return false;
 
 	case SYNC_PUSH:
-		if (write_remote(remote_url(), local))
+		if (write_remote(remote_url(), local, remote))
 		{
 			[local writeToURL:base_url() atomically:YES];
 			SDL_Log("saves: copied this device's save file to iCloud Drive");
@@ -274,20 +280,34 @@ void ios_saves_start(void)
 	query.predicate = [NSPredicate predicateWithFormat:@"%K == %@", NSMetadataItemFSNameKey, save_name];
 
 	// The main thread's run loop delivers these notifications while the game
-	// reads its events.
+	// reads its events. Each one calls JE_saveConfiguration, which writes the
+	// save file and then syncs. A plain sync could replace the save file and
+	// lose the high scores and unlocked ships that are only in memory. Once
+	// they're written, a sync that takes the remote file keeps them in a copy.
 	NSNotificationCenter *const center = NSNotificationCenter.defaultCenter;
 	[center addObserverForName:NSMetadataQueryDidFinishGatheringNotification object:query queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
 		listed_at = [NSDate date];
-		ios_saves_sync();
+		JE_saveConfiguration();
 
 		// Sync again when EMPTY_LISTING_GRACE is over, because the query sends
 		// a notification only when the folder changes.
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((EMPTY_LISTING_GRACE + 1) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-			ios_saves_sync();
+			JE_saveConfiguration();
 		});
 	}];
 	[center addObserverForName:NSMetadataQueryDidUpdateNotification object:query queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-		ios_saves_sync();
+		// The query also reports this app's own uploads, often while a level
+		// is running. Only a remote file that differs from the base needs a
+		// sync, and another thread can find that out without holding up a
+		// picture.
+		dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+			NSData *const remote = read_remote(remote_url());
+			if (remote != nil && [remote isEqualToData:[NSData dataWithContentsOfURL:base_url()]])
+				return;
+			dispatch_async(dispatch_get_main_queue(), ^{
+				JE_saveConfiguration();
+			});
+		});
 	}];
 
 	[query startQuery];

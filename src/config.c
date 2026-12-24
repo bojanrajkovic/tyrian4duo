@@ -694,20 +694,21 @@ void JE_encryptSaveTemp(void)
 	}
 }
 
-void JE_decryptSaveTemp(void)
+// Decrypts the save slots at the start of a save file into `s2`. Returns
+// false if they fail a checksum.
+static bool decryptSave(const JE_byte *file, JE_byte *s2)
 {
 	JE_boolean correct = true;
-	JE_SaveGameTemp s2;
 	int x;
 	JE_byte y;
 
 	/* Decrypt save game file */
 	for (x = (SAVE_FILE_SIZE - 1); x >= 0; x--)
 	{
-		s2[x] = (JE_byte)saveTemp[x] ^ (JE_byte)(cryptKey[(x+1) % 10]);
+		s2[x] = (JE_byte)file[x] ^ (JE_byte)(cryptKey[(x+1) % 10]);
 		if (x > 0)
 		{
-			s2[x] ^= (JE_byte)saveTemp[x - 1];
+			s2[x] ^= (JE_byte)file[x - 1];
 		}
 
 	}
@@ -720,10 +721,10 @@ void JE_decryptSaveTemp(void)
 	{
 		y += s2[x];
 	}
-	if (saveTemp[SAVE_FILE_SIZE] != y)
+	if (file[SAVE_FILE_SIZE] != y)
 	{
 		correct = false;
-		printf("Failed additive checksum: %d vs %d\n", saveTemp[SAVE_FILE_SIZE], y);
+		printf("Failed additive checksum: %d vs %d\n", file[SAVE_FILE_SIZE], y);
 	}
 
 	y = 0;
@@ -731,10 +732,10 @@ void JE_decryptSaveTemp(void)
 	{
 		y -= s2[x];
 	}
-	if (saveTemp[SAVE_FILE_SIZE+1] != y)
+	if (file[SAVE_FILE_SIZE+1] != y)
 	{
 		correct = false;
-		printf("Failed subtractive checksum: %d vs %d\n", saveTemp[SAVE_FILE_SIZE+1], y);
+		printf("Failed subtractive checksum: %d vs %d\n", file[SAVE_FILE_SIZE+1], y);
 	}
 
 	y = 1;
@@ -742,10 +743,10 @@ void JE_decryptSaveTemp(void)
 	{
 		y = (y * s2[x]) + 1;
 	}
-	if (saveTemp[SAVE_FILE_SIZE+2] != y)
+	if (file[SAVE_FILE_SIZE+2] != y)
 	{
 		correct = false;
-		printf("Failed multiplicative checksum: %d vs %d\n", saveTemp[SAVE_FILE_SIZE+2], y);
+		printf("Failed multiplicative checksum: %d vs %d\n", file[SAVE_FILE_SIZE+2], y);
 	}
 
 	y = 0;
@@ -753,14 +754,27 @@ void JE_decryptSaveTemp(void)
 	{
 		y = y ^ s2[x];
 	}
-	if (saveTemp[SAVE_FILE_SIZE+3] != y)
+	if (file[SAVE_FILE_SIZE+3] != y)
 	{
 		correct = false;
-		printf("Failed XOR'd checksum: %d vs %d\n", saveTemp[SAVE_FILE_SIZE+3], y);
+		printf("Failed XOR'd checksum: %d vs %d\n", file[SAVE_FILE_SIZE+3], y);
 	}
 
+	return correct;
+}
+
+bool JE_saveFileValid(const JE_byte *file)
+{
+	JE_SaveGameTemp s2;
+	return decryptSave(file, s2);
+}
+
+void JE_decryptSaveTemp(void)
+{
+	JE_SaveGameTemp s2;
+
 	/* Barf and die if save file doesn't validate */
-	if (!correct)
+	if (!decryptSave(saveTemp, s2))
 	{
 		fprintf(stderr, "Error reading save file!\n");
 		exit(255);
@@ -1178,13 +1192,15 @@ void JE_saveConfiguration(void)
 		fsync(fileno(f));
 #endif
 		fclose(f);
-
-#ifdef __IPHONEOS__
-		ios_saves_sync();
-#endif
 	}
 	
 	JE_decryptSaveTemp();
+
+#ifdef __IPHONEOS__
+	// After the decryption, because a sync that replaces the save file reads
+	// it into saveTemp.
+	ios_saves_sync();
+#endif
 	
 	f = dir_fopen_warn(get_user_directory(), "tyrian.cfg", "wb");
 	if (f != NULL)

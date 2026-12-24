@@ -207,6 +207,10 @@ void JE_loadConfiguration(void);
 // Reads the save slots and high scores from tyrian.sav, or sets them to their
 // defaults when the file is missing.
 void JE_loadSaveFile(void);
+
+// Returns true if the save slots at the start of a save file's contents pass
+// their checksums. `file` holds at least SIZEOF_SAVEGAMETEMP bytes.
+bool JE_saveFileValid(const JE_byte *file);
 void JE_saveConfiguration(void);
 
 void JE_saveGame(JE_byte slot, const char *name);
