@@ -98,6 +98,11 @@ void init_video(void)
 		exit(EXIT_FAILURE);
 	}
 
+#ifdef __IPHONEOS__
+	extern void ios_attach_window(SDL_Window *window);  // ios/scene.m
+	ios_attach_window(main_window);
+#endif
+
 	reinit_fullscreen(fullscreen_display);
 	init_renderer();
 	init_texture();

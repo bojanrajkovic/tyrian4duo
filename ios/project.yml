@@ -1,0 +1,63 @@
+# XcodeGen spec. Run ./build-sdl.sh once, then `xcodegen` in this directory to
+# create OpenTyrian2000.xcodeproj.
+name: OpenTyrian2000
+options:
+  bundleIdPrefix: local.tyrian4duo
+  deploymentTarget:
+    iOS: "18.0"
+targets:
+  OpenTyrian2000:
+    type: application
+    platform: iOS
+    sources:
+      - path: ../src
+      - path: scene.m
+      - path: ../data
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - framework: build/SDL2.xcframework
+        embed: false
+      - sdk: AVFoundation.framework
+      - sdk: AudioToolbox.framework
+      - sdk: CoreAudio.framework
+      - sdk: CoreBluetooth.framework
+      - sdk: CoreGraphics.framework
+      - sdk: CoreHaptics.framework
+      - sdk: CoreMotion.framework
+      - sdk: Foundation.framework
+      - sdk: GameController.framework
+      - sdk: Metal.framework
+      - sdk: OpenGLES.framework
+      - sdk: QuartzCore.framework
+      - sdk: UIKit.framework
+    settings:
+      base:
+        HEADER_SEARCH_PATHS: $(SRCROOT)/SDL/include
+        GCC_C_LANGUAGE_STANDARD: c99
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - $(inherited)
+          - TARGET_UNIX
+          # The Makefile and MSVC builds always set this. Some asserts fail on
+          # the real data files, where the code then truncates safely.
+          - NDEBUG
+          - TYRIAN_DIR=\"data\"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        MARKETING_VERSION: "2000.20250408"
+        CURRENT_PROJECT_VERSION: 1
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: OpenTyrian2000
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: TyrianSceneDelegate

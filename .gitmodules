@@ -1,0 +1,3 @@
+[submodule "ios/SDL"]
+	path = ios/SDL
+	url = https://github.com/libsdl-org/SDL.git

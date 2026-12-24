@@ -743,7 +743,10 @@ const char *get_user_directory(void)
 	
 	if (strlen(user_dir) == 0)
 	{
-#ifndef TARGET_WIN32
+#ifdef __IPHONEOS__
+		// The app sandbox has no ~/.config; Documents always exists.
+		snprintf(user_dir, sizeof(user_dir), "%s/Documents", getenv("HOME"));
+#elif !defined(TARGET_WIN32)
 		char *xdg_config_home = getenv("XDG_CONFIG_HOME");
 		if (xdg_config_home != NULL)
 		{

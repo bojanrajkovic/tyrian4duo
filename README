@@ -18,6 +18,20 @@ OpenTyrian2000 requires the Tyrian 2000 data files, which have been released
 as freeware:
   https://www.camanis.net/tyrian/tyrian2000.zip
 
+== Building for iOS ============================================================
+
+The iOS app lives in ios/. It needs Xcode and XcodeGen, and it links SDL2 from
+the ios/SDL submodule.
+
+  git submodule update --init
+  ios/import-data.sh /path/to/tyrian2000.zip   # unpacks the data into data/
+  ios/build-sdl.sh                             # builds SDL2 for iOS, run once
+  cd ios && xcodegen                           # creates OpenTyrian2000.xcodeproj
+
+Then open ios/OpenTyrian2000.xcodeproj and run the OpenTyrian2000 scheme.
+Xcode copies data/ into the app. Saved games and settings go in the app's
+Documents folder.
+
 == Keyboard Controls ===========================================================
 
 alt-enter      -- toggle full-screen

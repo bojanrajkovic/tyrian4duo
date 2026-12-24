@@ -35,3 +35,8 @@ tyrian.sav
 
 # Doxygen output
 /doc/doxygen/
+
+# iOS build output
+/ios/OpenTyrian2000.xcodeproj/
+/ios/build/
+/ios/Info.plist
