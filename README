@@ -51,9 +51,13 @@ touch and hold   -- on the title screen, bring up the keyboard to type a code;
                     Return puts it away
 drag anywhere    -- move the ship by the distance the finger moves; the main
                     weapons fire while the finger is down
-menu button      -- in-game menu (Esc)
-arrow buttons    -- fire left/right sidekick
-up/down button   -- toggle rear weapon mode
+MENU button      -- in-game menu (Esc)
+LEFT, RIGHT      -- fire the left or right sidekick; each button shows the
+                    sidekick in that slot
+MODE button      -- change the rear weapon's mode; it shows the rear weapon
+SPECIAL button   -- takes the MODE button's place when the rear weapon has only
+                    one mode and the ship has a special weapon, and fires it.
+                    Lifting the finger and touching again fires it too.
 
 A level pauses when the app leaves the foreground; tap to carry on. Apart from
 the title screen, the screen keyboard appears only when the game asks for a

@@ -13,14 +13,22 @@
 #include "ios.h"
 
 #include "config.h"
+#include "episodes.h"
 #include "finger.h"
+#include "fonthand.h"
 #include "keyboard.h"
 #include "nortsong.h"
+#include "palette.h"
+#include "pcxmast.h"
+#include "player.h"
+#include "sprite.h"
+#include "varz.h"
 #include "video.h"
 
 #include <QuartzCore/CABase.h>
 
 #include <stdio.h>
+#include <string.h>
 
 enum
 {
@@ -180,14 +188,21 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		// Like the picture, it ignores the safe area at the top and sides:
 		// the status bar's clock and icons are at the other end of the top
 		// edge on a phone.
-		const float x = picture->x >= size + 2 * gap ? (picture->x - size) / 2 : picture->x + gap;
+		const bool beside = picture->x >= size + 2 * gap;
+		const float x = beside ? (picture->x - size) / 2 : picture->x + gap;
+
+		// Over the picture, the stack ends above the cash readout in the
+		// playfield's bottom corner.
+		float bottom = safe.y + safe.h;
+		if (!beside)
+			bottom = SDL_min(bottom, picture->y + picture->h * 172 / 200.f);
 
 		for (int i = 0; i < BUTTON_COUNT; ++i)
 		{
 			if (i == BUTTON_MENU)
 				button_rects[i] = (SDL_FRect){ x, gap, size, size };
 			else
-				button_rects[i] = (SDL_FRect){ x, safe.y + safe.h - (BUTTON_COUNT - i) * (size + gap), size, size };
+				button_rects[i] = (SDL_FRect){ x, bottom - (BUTTON_COUNT - i) * (size + gap), size, size };
 		}
 	}
 
@@ -393,16 +408,117 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 	*dy = take_drag(&pending_y, min_y, max_y);
 }
 
-static void fill_triangle(SDL_Renderer *renderer, SDL_Color color,
-                          float x1, float y1, float x2, float y2, float x3, float y3)
+// What a button shows in a level: the icon of the item it works, from one of
+// the game's sprite sheets and in the palette that sheet is drawn with, over a
+// caption.
+typedef struct
 {
-	const SDL_Vertex vertices[3] =
+	const Sprite2_array *sheet;
+	unsigned int sprite;  // 0 for no icon
+	const SDL_Color *palette;
+	const char *caption;
+} ButtonArt;
+
+// The palettes of the shop and of a level's status panel.
+static const SDL_Color *shop_palette(void)
+{
+	return palettes[pcxpal[1 - 1]];
+}
+
+static const SDL_Color *level_palette(void)
+{
+	return palettes[pcxpal[3 - 1]];
+}
+
+static ButtonArt button_art(int button)
+{
+	const PlayerItems *const items = &player[0].items;
+
+	switch (button)
 	{
-		{ { x1, y1 }, color, { 0, 0 } },
-		{ { x2, y2 }, color, { 0, 0 } },
-		{ { x3, y3 }, color, { 0, 0 } },
-	};
-	SDL_RenderGeometry(renderer, NULL, vertices, 3, NULL, 0);
+	case BUTTON_LEFT_SIDEKICK:
+		return (ButtonArt){ &shopSpriteSheet, options[items->sidekick[LEFT_SIDEKICK]].itemgraphic, shop_palette(), "LEFT" };
+	case BUTTON_RIGHT_SIDEKICK:
+		return (ButtonArt){ &shopSpriteSheet, options[items->sidekick[RIGHT_SIDEKICK]].itemgraphic, shop_palette(), "RIGHT" };
+	case BUTTON_REAR_MODE:
+	{
+		if (modeButtonFiresSpecial())
+			return (ButtonArt){ &spriteSheet10, special[items->special].itemgraphic, level_palette(), "SPECIAL" };
+
+		const JE_byte modes = weaponPort[items->weapon[REAR_WEAPON].id].opnum;
+		const char *const caption = modes < 2 ? "MODE" : player[0].weapon_mode == 2 ? "MODE 2" : "MODE 1";
+		return (ButtonArt){ &shopSpriteSheet, weaponPort[items->weapon[REAR_WEAPON].id].itemgraphic, shop_palette(), caption };
+	}
+	default:
+		return (ButtonArt){ NULL, 0, NULL, "MENU" };
+	}
+}
+
+// The art is this many game pixels square. Its texture holds each of them as
+// a block of texels, so that the renderer's smoothing only blurs their edges.
+enum { ART_SIZE = 40, ART_TEXELS = 4 };
+
+// Adds what's drawn on a surface to the art, in a palette's colors.
+static void add_to_art(Uint32 *art, const SDL_Surface *surface, const SDL_Color *palette)
+{
+	for (int y = 0; y < ART_SIZE * ART_TEXELS; ++y)
+	{
+		const Uint8 *const row = (const Uint8 *)surface->pixels + y / ART_TEXELS * surface->pitch;
+		for (int x = 0; x < ART_SIZE * ART_TEXELS; ++x)
+		{
+			const SDL_Color color = palette[row[x / ART_TEXELS]];
+			if (row[x / ART_TEXELS] != 0)
+				art[y * ART_SIZE * ART_TEXELS + x] = 0xff000000u | color.r << 16 | color.g << 8 | color.b;
+		}
+	}
+}
+
+// Returns a button's art as a texture, drawn again when the art has changed.
+// It's NULL when SDL can't make the texture.
+static SDL_Texture *button_art_texture(SDL_Renderer *renderer, int button)
+{
+	static SDL_Surface *scratch;
+	static SDL_Texture *textures[BUTTON_COUNT];
+	static ButtonArt drawn[BUTTON_COUNT];
+	static Uint32 pixels[ART_SIZE * ART_TEXELS * ART_SIZE * ART_TEXELS];
+
+	const ButtonArt art = button_art(button);
+	if (textures[button] != NULL && art.sheet == drawn[button].sheet && art.sprite == drawn[button].sprite && art.caption == drawn[button].caption)
+		return textures[button];
+
+	// The sprite code steps down a row by the game screen's width, so the
+	// surface it draws on has to be that wide.
+	if (scratch == NULL)
+		scratch = SDL_CreateRGBSurface(0, VGAScreen->w, ART_SIZE, 8, 0, 0, 0, 0);
+	if (textures[button] == NULL)
+	{
+		textures[button] = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, ART_SIZE * ART_TEXELS, ART_SIZE * ART_TEXELS);
+		if (textures[button] != NULL)
+		{
+			SDL_SetTextureBlendMode(textures[button], SDL_BLENDMODE_BLEND);
+			SDL_SetTextureScaleMode(textures[button], SDL_ScaleModeLinear);
+		}
+	}
+	if (scratch == NULL || textures[button] == NULL)
+		return NULL;
+
+	memset(pixels, 0, sizeof(pixels));
+
+	if (art.sprite > 0 && art.sheet->data != NULL)
+	{
+		SDL_FillRect(scratch, NULL, 0);
+		blit_sprite2x2(scratch, (ART_SIZE - 24) / 2, 2, *art.sheet, art.sprite);
+		add_to_art(pixels, scratch, art.palette);
+	}
+
+	SDL_FillRect(scratch, NULL, 0);
+	JE_outText(scratch, (ART_SIZE - JE_textWidth(art.caption, TINY_FONT)) / 2, ART_SIZE - 8, art.caption, 15, 6);
+	add_to_art(pixels, scratch, shop_palette());
+
+	SDL_UpdateTexture(textures[button], NULL, pixels, ART_SIZE * ART_TEXELS * sizeof(*pixels));
+	drawn[button] = art;
+
+	return textures[button];
 }
 
 void ios_touch_draw(SDL_Renderer *renderer)
@@ -441,25 +557,23 @@ void ios_touch_draw(SDL_Renderer *renderer)
 		// The icon is drawn on a 12x12 grid inside the button.
 		const float u = rect.w / 12, left = rect.x, top = rect.y;
 
-		switch (i)
+		if (i == BUTTON_MENU)  // three bars
 		{
-		case BUTTON_MENU:  // three bars
 			for (int bar = 0; bar < 3; ++bar)
 			{
 				const SDL_FRect line = { left + 3 * u, top + (3.5f + 2 * bar) * u, 6 * u, u };
 				SDL_RenderFillRectF(renderer, &line);
 			}
-			break;
-		case BUTTON_REAR_MODE:  // arrows pointing up and down
-			fill_triangle(renderer, ink, left + 6 * u, top + 2 * u, left + 3 * u, top + 5 * u, left + 9 * u, top + 5 * u);
-			fill_triangle(renderer, ink, left + 6 * u, top + 10 * u, left + 3 * u, top + 7 * u, left + 9 * u, top + 7 * u);
-			break;
-		case BUTTON_LEFT_SIDEKICK:  // arrow pointing left
-			fill_triangle(renderer, ink, left + 3 * u, top + 6 * u, left + 8 * u, top + 3 * u, left + 8 * u, top + 9 * u);
-			break;
-		case BUTTON_RIGHT_SIDEKICK:  // arrow pointing right
-			fill_triangle(renderer, ink, left + 9 * u, top + 6 * u, left + 4 * u, top + 3 * u, left + 4 * u, top + 9 * u);
-			break;
+		}
+
+		// In a level, each button also shows what it works.
+		SDL_Texture *const art = mouseRelativeEnabled ? button_art_texture(renderer, i) : NULL;
+		if (art != NULL)
+		{
+			const float edge = rect.w / 16;
+			const SDL_FRect inside = { rect.x + edge, rect.y + edge, rect.w - 2 * edge, rect.h - 2 * edge };
+
+			SDL_RenderCopyF(renderer, art, NULL, &inside);
 		}
 	}
 
