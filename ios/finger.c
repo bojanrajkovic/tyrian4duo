@@ -1,5 +1,6 @@
 #include "finger.h"
 
+#include <math.h>
 #include <stddef.h>
 
 enum { SAMPLE_COUNT = 128 };  // several ticks' worth for every finger of two hands
@@ -99,14 +100,17 @@ double finger_lag(void)
 
 double finger_tick_time(double now, double tick_length)
 {
-	static double time;
+	static double time, last_length;
 
 	time += tick_length;
 
 	// Ticks start up to a refresh late, never early, so the earliest start
-	// seen marks the schedule. Start over after a pause.
-	if (time > now || time < now - 0.025)
+	// seen marks the schedule. The schedule also runs behind by the
+	// difference in length when a short tick follows a long one, as at the
+	// Slow game speed. Start over after a pause.
+	if (time > now || time < now - 0.025 - fabs(tick_length - last_length))
 		time = now;
+	last_length = tick_length;
 
 	return time - finger_lag();
 }

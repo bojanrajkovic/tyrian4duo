@@ -7,18 +7,22 @@
 #include <math.h>
 #include <stdio.h>
 
-static const double refresh = 1.0 / 120, tick = 0.02875;
+// The lengths of the game's ticks at the Normal speed. The Slow speed
+// alternates between the two.
+static const double tick = 0.02875, long_tick = 0.043125;
 
 // A finger that moves 400 points a second across the screen, sensed once a
-// refresh, read by ticks that start on a refresh as the game's do. Every third
-// position reaches the app a refresh late. Returns the largest difference
-// between how far two ticks moved the ship.
-static double unevenness(bool newest_sample_only)
+// refresh, read by ticks that start on a refresh as the game's do. The ticks'
+// lengths alternate between `tick` and `other_tick`. Every third position
+// reaches the app a refresh late. Returns the largest difference between two
+// ticks in how far they moved the ship beyond what their length calls for.
+static double unevenness(bool newest_sample_only, double refresh, double other_tick)
 {
-	const long long finger = 0x1000 + newest_sample_only;
+	static long long finger = 0x1000;
+	++finger;
 	const double speed = 400, sensing_delay = 0.003;
 
-	double next_tick = 1, read_at_last = 0, shortest = 1e9, longest = 0;
+	double next_tick = 1, length = tick, read_at_last = 0, shortest = 1e9, longest = -1e9;
 	float last_x = 0;
 	int ticks = 0;
 
@@ -42,25 +46,27 @@ static double unevenness(bool newest_sample_only)
 
 		if (now < next_tick)
 			continue;
-		next_tick += tick;
+		next_tick += length;
 
-		const double read_at = newest_sample_only ? sensed : finger_tick_time(now, tick);
+		const double read_at = newest_sample_only ? sensed : finger_tick_time(now, length);
 		const unsigned int short_before = finger_short_reads;
 		float x, y;
 		assert(finger_position(finger, read_at, &x, &y));
 		assert(newest_sample_only || finger_short_reads == short_before);
 
-		// The first ticks settle the schedule.
-		if (++ticks > 4)
+		// The schedule settles once a tick has started as little late as
+		// any will.
+		if (++ticks > 40)
 		{
-			const double moved = x - last_x;
+			const double moved = x - last_x - speed * length;
 			shortest = fmin(shortest, moved);
 			longest = fmax(longest, moved);
 			// The lag drifts by microseconds as deliveries come in.
-			assert(fabs((read_at - read_at_last) - tick) < 1e-4 || newest_sample_only);
+			assert(fabs((read_at - read_at_last) - length) < 1e-4 || newest_sample_only);
 		}
 		last_x = x;
 		read_at_last = read_at;
+		length = length == tick ? other_tick : tick;
 	}
 
 	return longest - shortest;
@@ -101,9 +107,14 @@ int main(void)
 	// Reading the newest sample each tick moves the ship two to five
 	// refreshes' worth; reading on the tick schedule moves it the same
 	// distance every tick.
-	const double before = unevenness(true), after = unevenness(false);
+	const double before = unevenness(true, 1.0 / 120, tick), after = unevenness(false, 1.0 / 120, tick);
 	printf("ship movement per tick varies by %.2f points reading the newest sample, %.4f on the schedule\n", before, after);
 	assert(before > 3 && after < 0.05);
+
+	// The schedule holds at the Slow speed on a 60 Hz display, where a tick
+	// starts up to 17 ms late and every other tick is half as long again.
+	assert(unevenness(false, 1.0 / 60, long_tick) < 0.05);
+	assert(unevenness(false, 1.0 / 120, long_tick) < 0.05);
 
 	puts("ok");
 	return 0;
