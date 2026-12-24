@@ -567,22 +567,55 @@ static ButtonArt button_art(int button)
 // filtering blurs only the pixels' edges.
 enum { ART_SIZE = 40, ART_TEXELS = 4 };
 
-// Copies the nonzero pixels of `surface` onto `art`, converting each palette
-// index to its color in `palette` and enlarging each pixel to a block of
-// texels.
-static void add_to_art(Uint32 *art, const SDL_Surface *surface, const SDL_Color *palette)
+// Finds the rectangle that holds the nonzero pixels in the surface's first
+// ART_SIZE columns. Its width is zero when there are none.
+static SDL_Rect ink_bounds(const SDL_Surface *surface)
 {
-	for (int y = 0; y < ART_SIZE * ART_TEXELS; ++y)
+	int left = ART_SIZE, top = ART_SIZE, right = 0, bottom = 0;
+
+	for (int y = 0; y < ART_SIZE; ++y)
 	{
-		const Uint8 *const row = (const Uint8 *)surface->pixels + y / ART_TEXELS * surface->pitch;
-		for (int x = 0; x < ART_SIZE * ART_TEXELS; ++x)
+		const Uint8 *const row = (const Uint8 *)surface->pixels + y * surface->pitch;
+		for (int x = 0; x < ART_SIZE; ++x)
+		{
+			if (row[x] != 0)
+			{
+				left = SDL_min(left, x);
+				top = SDL_min(top, y);
+				right = SDL_max(right, x + 1);
+				bottom = SDL_max(bottom, y + 1);
+			}
+		}
+	}
+
+	return (SDL_Rect){ left, top, SDL_max(right - left, 0), SDL_max(bottom - top, 0) };
+}
+
+// Copies the pixels of `surface` inside `ink` onto `art`, converting each
+// palette index to its color in `palette` and enlarging each pixel to a block
+// of texels. The rectangle is centered across the art, with its middle
+// `middle` pixels down. A sprite's or a caption's own box says little about
+// where its ink is, and half a pixel off shows at this size.
+static void add_to_art(Uint32 *art, const SDL_Surface *surface, SDL_Rect ink, float middle, const SDL_Color *palette)
+{
+	const int left = (ART_SIZE - ink.w) * ART_TEXELS / 2;
+	const int top = (int)((middle - ink.h / 2.f) * (float)ART_TEXELS);
+
+	for (int y = SDL_max(-top, 0); y < ink.h * ART_TEXELS && top + y < ART_SIZE * ART_TEXELS; ++y)
+	{
+		const Uint8 *const row = (const Uint8 *)surface->pixels + (ink.y + y / ART_TEXELS) * surface->pitch + ink.x;
+		for (int x = 0; x < ink.w * ART_TEXELS; ++x)
 		{
 			const SDL_Color color = palette[row[x / ART_TEXELS]];
 			if (row[x / ART_TEXELS] != 0)
-				art[y * ART_SIZE * ART_TEXELS + x] = 0xff000000u | color.r << 16 | color.g << 8 | color.b;
+				art[(top + y) * ART_SIZE * ART_TEXELS + left + x] = 0xff000000u | color.r << 16 | color.g << 8 | color.b;
 		}
 	}
 }
+
+// How far down the art the middle of a button's icon goes, and the bottom of
+// its caption. The caption is centered instead on a button with no icon.
+static const float ART_ICON_MIDDLE = 15, ART_CAPTION_BOTTOM = 36;
 
 // Returns a texture of a button's art, and redraws the texture when the art
 // has changed. Returns NULL when SDL can't create the texture.
@@ -615,16 +648,23 @@ static SDL_Texture *button_art_texture(SDL_Renderer *renderer, int button)
 
 	memset(pixels, 0, sizeof(pixels));
 
+	bool icon = button == BUTTON_MENU;  // its three bars are drawn over the art
+
 	if (art.sprite > 0 && art.sheet->data != NULL)
 	{
 		SDL_FillRect(scratch, NULL, 0);
 		blit_sprite2x2(scratch, (ART_SIZE - 24) / 2, 2, *art.sheet, art.sprite);
-		add_to_art(pixels, scratch, art.palette);
+
+		const SDL_Rect ink = ink_bounds(scratch);
+		add_to_art(pixels, scratch, ink, ART_ICON_MIDDLE, art.palette);
+		icon = icon || ink.w > 0;
 	}
 
 	SDL_FillRect(scratch, NULL, 0);
-	JE_outText(scratch, (ART_SIZE - JE_textWidth(art.caption, TINY_FONT)) / 2, ART_SIZE - 8, art.caption, 15, 6);
-	add_to_art(pixels, scratch, shop_palette());
+	JE_outText(scratch, 2, ART_SIZE - 12, art.caption, 15, 6);
+
+	const SDL_Rect ink = ink_bounds(scratch);
+	add_to_art(pixels, scratch, ink, icon ? ART_CAPTION_BOTTOM - ink.h / 2.f : (float)ART_SIZE / 2, shop_palette());
 
 	SDL_UpdateTexture(textures[button], NULL, pixels, ART_SIZE * ART_TEXELS * sizeof(*pixels));
 	drawn[button] = art;
@@ -665,26 +705,26 @@ void ios_touch_draw(SDL_Renderer *renderer)
 			SDL_SetRenderDrawColor(renderer, ink.r, ink.g, ink.b, ink.a);
 		}
 
-		// The icon is drawn on a 12x12 grid inside the button.
-		const float u = rect.w / 12, left = rect.x, top = rect.y;
-
-		if (i == BUTTON_MENU)  // three bars
-		{
-			for (int bar = 0; bar < 3; ++bar)
-			{
-				const SDL_FRect line = { left + 3 * u, top + (3.5f + 2 * bar) * u, 6 * u, u };
-				SDL_RenderFillRectF(renderer, &line);
-			}
-		}
-
 		// In a level, each button also shows the item it controls.
 		SDL_Texture *const art = mouseRelativeEnabled ? button_art_texture(renderer, i) : NULL;
-		if (art != NULL)
-		{
-			const float edge = rect.w / 16;
-			const SDL_FRect inside = { rect.x + edge, rect.y + edge, rect.w - 2 * edge, rect.h - 2 * edge };
+		const float edge = rect.w / 16;
+		const SDL_FRect inside = { rect.x + edge, rect.y + edge, rect.w - 2 * edge, rect.h - 2 * edge };
 
+		if (art != NULL)
 			SDL_RenderCopyF(renderer, art, NULL, &inside);
+
+		if (i == BUTTON_MENU)
+		{
+			// Three bars on a 12x12 grid: in the middle of the button, or
+			// where an icon goes when the art has a caption under them.
+			const float u = rect.w / 12;
+			const float middle = art != NULL ? inside.y + inside.h * ART_ICON_MIDDLE / (float)ART_SIZE : rect.y + rect.h / 2;
+
+			for (int bar = 0; bar < 3; ++bar)
+			{
+				const SDL_FRect line = { rect.x + 3 * u, middle + (2 * bar - 2.5f) * u, 6 * u, u };
+				SDL_RenderFillRectF(renderer, &line);
+			}
 		}
 	}
 
