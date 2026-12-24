@@ -177,13 +177,15 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		// stacked up from the bottom. It's centered in the bar beside the
 		// picture when the bar is wide enough, and otherwise sits at the
 		// picture's left edge, where it covers the least of the playfield.
-		// Like the picture, it ignores the safe area at the sides.
+		// Like the picture, it ignores the safe area at the top and sides:
+		// the status bar's clock and icons are at the other end of the top
+		// edge on a phone.
 		const float x = picture->x >= size + 2 * gap ? (picture->x - size) / 2 : picture->x + gap;
 
 		for (int i = 0; i < BUTTON_COUNT; ++i)
 		{
 			if (i == BUTTON_MENU)
-				button_rects[i] = (SDL_FRect){ x, safe.y + gap, size, size };
+				button_rects[i] = (SDL_FRect){ x, gap, size, size };
 			else
 				button_rects[i] = (SDL_FRect){ x, safe.y + safe.h - (BUTTON_COUNT - i) * (size + gap), size, size };
 		}

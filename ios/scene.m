@@ -40,6 +40,22 @@ static CGRect keyboardFrame;
 
 @end
 
+// iPhone Duo stacks the clock and status icons in a bar down one side of the
+// screen, where they cover a corner of the picture. Without that bar they sit
+// in a row along the top edge. SDL's view controller is the window's root, so
+// the system asks it.
+@interface SDL_uikitviewcontroller : UIViewController
+@end
+
+@implementation SDL_uikitviewcontroller (HorizontalStatusBar)
+
+- (UIVerticalBarBehavior)preferredVerticalBarBehavior API_AVAILABLE(ios(27.1))
+{
+	return UIVerticalBarBehaviorDisabled;
+}
+
+@end
+
 // Records when the screen sensed each finger position. SDL's finger events
 // carry the time the game asked for events instead, which is once a tick.
 // A recognizer that never recognizes anything sees every touch in its view

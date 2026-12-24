@@ -38,6 +38,8 @@ and run xcodegen again.
 The iOS app has no Graphics menu and no software scalers: the renderer enlarges
 the picture to fit the window at 4:3. It always plays at Pentium detail, so
 the in-game menu has no detail setting, and its game speeds stop at Normal.
+On iPhone Duo the clock and status icons sit in a row along the top edge, over
+the picture.
 ios/make-icon.py draws the app icon.
 
 == Touch Controls (iOS) ========================================================
