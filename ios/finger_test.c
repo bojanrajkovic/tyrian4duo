@@ -106,6 +106,15 @@ int main(void)
 	finger_delivered(0.004, 1.0 / 120);
 	assert(fabs(finger_lag() - (0.004 + 1.0 / 120 + 0.003)) < 1e-9);
 
+	// Deliveries that all look old raise the lag slowly, and only as far as
+	// its starting value.
+	finger_delivered(0.150, 1.0 / 120);
+	assert(finger_lag() > 0.004 + 1.0 / 120 + 0.003 && finger_lag() < 0.005 + 1.0 / 120 + 0.003);
+	for (int i = 0; i < 100000; ++i)
+		finger_delivered(0.150, 1.0 / 120);
+	assert(fabs(finger_lag() - (0.030 + 1.0 / 120 + 0.003)) < 1e-9);
+	finger_delivered(0.004, 1.0 / 120);
+
 	// Reading the newest sample each tick moves the ship two to five
 	// refreshes' worth; reading on the tick schedule moves it the same
 	// distance every tick.

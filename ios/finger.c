@@ -18,7 +18,8 @@ static unsigned int recorded;  // samples ever recorded; the newest is at (recor
 // The youngest that a delivery's newest sample has been, which is how long the
 // system takes to deliver a position it has just sensed. It starts high and
 // comes down to what deliveries show.
-static double freshest = 0.030;
+#define SLOWEST_DELIVERY 0.030
+static double freshest = SLOWEST_DELIVERY;
 static double delivery_period = 1.0 / 60;
 
 unsigned int finger_short_reads;
@@ -42,11 +43,14 @@ void finger_delivered(double age, double period)
 	delivery_period = period;
 
 	// Most deliveries wait for the game to ask for events and so are older
-	// than this. Drift up slowly in case the system has become slower.
+	// than this. Drift up slowly in case the system has become slower, but no
+	// further than the starting value. A session on the phone had every age
+	// above 100 ms while the controls felt normal, so an age that large says
+	// more about the measurement than about the finger.
 	if (age < freshest)
 		freshest = age;
 	else
-		freshest += 0.00002;
+		freshest = fmin(freshest + 0.00002, SLOWEST_DELIVERY);
 }
 
 bool finger_position(long long finger, double time, float *x, float *y)
