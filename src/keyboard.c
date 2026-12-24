@@ -297,6 +297,12 @@ void service_SDL_events(JE_boolean clear_new)
 			case SDL_TEXTEDITING:
 				break;
 
+			case SDL_APP_DIDENTERBACKGROUND:
+				// A phone can end the app at any time from here on without
+				// telling it, so this is the last sure chance to save.
+				JE_saveConfiguration();
+				break;
+
 			case SDL_QUIT:
 				/* TODO: Call the cleanup code here. */
 				exit(0);

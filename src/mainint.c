@@ -3444,6 +3444,10 @@ void JE_pauseGame(void)
 	{
 		setDelay(2);
 
+		// Show the screen each time round. A phone drops the picture while
+		// the app is in the background, and the window can change size.
+		JE_showVGA();
+
 		push_joysticks_as_keyboard();
 		service_SDL_events(true);
 
