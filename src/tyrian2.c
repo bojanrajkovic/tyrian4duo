@@ -3403,9 +3403,9 @@ bool titleScreen(void)
 	if (shopSpriteSheet.data == NULL)
 		JE_loadCompShapes(&shopSpriteSheet, '1');  // need mouse pointer sprites
 
-	// For testing a level: TYRIAN_START="episode,section" skips the menus
-	// once and starts a one-player game at that section of the episode's
-	// script. doc/levels.txt lists each level's section.
+	// To test a level, set TYRIAN_START="episode,section". The game then
+	// skips the menus once and starts a one-player game at that section of
+	// the episode's script. doc/levels.txt lists each level's section.
 	static bool startTaken = false;
 	const char *const start = SDL_getenv("TYRIAN_START");
 	int episode, section;

@@ -561,7 +561,7 @@ void update_and_draw_starfield(SDL_Surface* surface, int move_speed)
 
 		star->position += (star->speed + move_speed) * surface->pitch;
 
-		// Each star is its own, so that the pictures between ticks move it.
+		// Each star has its own owner, so that the pictures between ticks move it.
 		interp_owner(INTERP_STAR, i);
 		draw_star(surface, star->position % surface->pitch, star->position / surface->pitch, star->color);
 	}

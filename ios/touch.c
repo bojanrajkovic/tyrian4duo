@@ -271,7 +271,8 @@ enum { SHORTEST_PRESS_MS = 60 };
 static Uint32 press_time;
 static bool release_waiting;
 
-// A level reads its keys once a tick, so a button's key waits the same way.
+// A level reads its keys once a tick, so a button's key release also waits
+// until its press is SHORTEST_PRESS_MS old.
 static Uint32 key_press_time[BUTTON_COUNT];
 static bool key_release_waiting[BUTTON_COUNT];
 
@@ -498,8 +499,8 @@ void ios_touch_lead(float back, float *lead_x, float *lead_y)
 		dy = y * output_h - drag_y;
 		scaleWindowDistanceToScreen(&dx, &dy);
 
-		// With TYRIAN_INTERP_CHECK set, report how many pictures got a
-		// finger position of their own.
+		// With TYRIAN_INTERP_CHECK set, report how many pictures read a new
+		// finger position.
 		static int check = -1;
 		static unsigned int pictures, moved;
 		static float last_x, last_y;
@@ -517,11 +518,12 @@ void ios_touch_lead(float back, float *lead_x, float *lead_y)
 			}
 		}
 	}
-	finger_short_reads = short_reads;  // Only the ticks' reads are counted.
+	finger_short_reads = short_reads;  // Count only the ticks' reads.
 
-	// The picture shows the ship this far short of where the latest tick put
-	// it. The lead makes up for that, so the ship is drawn where the finger
-	// is. At its limit, the ship still moves evenly, at the game's speed.
+	// The picture draws the ship this far short of where the latest tick put
+	// it. The lead includes that distance, so the ship is drawn where the
+	// finger is. When the lead is at its limit, the ship still moves evenly,
+	// at the game's speed.
 	const float back_x = taken.x * back, back_y = taken.y * back;
 	*lead_x = SDL_clamp(pending_x + dx + back_x, SDL_max(room_min.x + back_x, -(float)MAX_LEAD), SDL_min(room_max.x + back_x, (float)MAX_LEAD));
 	*lead_y = SDL_clamp(pending_y + dy + back_y, SDL_max(room_min.y + back_y, -(float)MAX_LEAD), SDL_min(room_max.y + back_y, (float)MAX_LEAD));
@@ -579,8 +581,9 @@ static ButtonArt button_art(int button)
 // filtering blurs only the pixels' edges.
 enum { ART_SIZE = 40, ART_TEXELS = 4 };
 
-// Finds the rectangle that holds the nonzero pixels in the surface's first
-// ART_SIZE columns. Its width is zero when there are none.
+// Returns the smallest rectangle that contains every nonzero pixel in the
+// surface's first ART_SIZE rows and columns. The rectangle's width is zero
+// when all of those pixels are zero.
 static SDL_Rect ink_bounds(const SDL_Surface *surface)
 {
 	int left = ART_SIZE, top = ART_SIZE, right = 0, bottom = 0;
@@ -605,9 +608,10 @@ static SDL_Rect ink_bounds(const SDL_Surface *surface)
 
 // Copies the pixels of `surface` inside `ink` onto `art`, converting each
 // palette index to its color in `palette` and enlarging each pixel to a block
-// of texels. The rectangle is centered across the art, with its middle
-// `middle` pixels down. A sprite's or a caption's own box says little about
-// where its ink is, and half a pixel off shows at this size.
+// of texels. It centers `ink` across the art and puts the middle of `ink`
+// `middle` game pixels below the art's top edge. The nonzero pixels can be
+// anywhere in a sprite's box or a caption's text width, and at this size an
+// error of half a pixel is visible.
 static void add_to_art(Uint32 *art, const SDL_Surface *surface, SDL_Rect ink, float middle, const SDL_Color *palette)
 {
 	const int left = (ART_SIZE - ink.w) * ART_TEXELS / 2;
@@ -625,8 +629,9 @@ static void add_to_art(Uint32 *art, const SDL_Surface *surface, SDL_Rect ink, fl
 	}
 }
 
-// How far down the art the middle of a button's icon goes, and the bottom of
-// its caption. The caption is centered instead on a button with no icon.
+// The distances in game pixels from the top of the art to the middle of a
+// button's icon and to the bottom of its caption. On a button with no icon,
+// the caption is centered vertically in the art.
 static const float ART_ICON_MIDDLE = 15, ART_CAPTION_BOTTOM = 36;
 
 // Returns a texture of a button's art, and redraws the texture when the art
@@ -660,7 +665,7 @@ static SDL_Texture *button_art_texture(SDL_Renderer *renderer, int button)
 
 	memset(pixels, 0, sizeof(pixels));
 
-	bool icon = button == BUTTON_MENU;  // its three bars are drawn over the art
+	bool icon = button == BUTTON_MENU;  // the menu button's three bars are drawn where an icon goes
 
 	if (art.sprite > 0 && art.sheet->data != NULL)
 	{
@@ -727,8 +732,8 @@ void ios_touch_draw(SDL_Renderer *renderer)
 
 		if (i == BUTTON_MENU)
 		{
-			// Three bars on a 12x12 grid: in the middle of the button, or
-			// where an icon goes when the art has a caption under them.
+			// Draw three bars on a 12x12 grid. They go in the middle of the
+			// button, or where an icon goes when the art has a caption.
 			const float u = rect.w / 12;
 			const float middle = art != NULL ? inside.y + inside.h * ART_ICON_MIDDLE / (float)ART_SIZE : rect.y + rect.h / 2;
 

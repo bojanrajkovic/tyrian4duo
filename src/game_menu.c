@@ -99,19 +99,22 @@ static JE_byte weaponSimTime;
 // The weapon preview's window on the screen.
 enum { VIEW_X = 8, VIEW_Y = 8, VIEW_W = 136, VIEW_H = 175 };
 
-// The preview's stars and shots are drawn on game_screen, and the rest of the
-// shop draws over the window on the screen: its frame, the ship, the power
-// level. To find the pixels the shop leaves alone, the window is first filled
-// with a marker color, a different one on alternate ticks. A pixel that has
-// each tick's marker shows the preview, moving between ticks. A pixel that
-// keeps one color is the shop's, even when the color is a marker's.
+// JE_weaponViewFrame draws the preview's stars and shots on game_screen. The
+// rest of the shop draws the window's frame, the ship, and the power level
+// over the window on the screen. To find the pixels that the shop doesn't
+// cover, each tick first fills the window with a marker color, and the two
+// marker colors alternate from tick to tick. A pixel that had the last tick's
+// marker and now has this tick's marker is uncovered, and it shows the
+// preview's pictures between ticks. A pixel with the same color after both
+// ticks is covered by the shop's drawing, even when that color is a marker
+// color.
 static Uint8 viewMarker = 1;
 static Uint8 viewBefore[VIEW_H][VIEW_W];  // the window after the last tick's drawing
 static bool viewOpen[VIEW_H][VIEW_W];     // pixels that show the moving preview
 
-// Call it when a tick has drawn the whole screen. It works out which pixels
-// of the window show the preview, and fills the ones that only now came
-// uncovered from the tick's own picture.
+// Records which pixels of the window show the preview, and copies this tick's
+// preview from game_screen into the pixels that the shop has just stopped
+// covering. Call it after a tick has drawn the whole screen.
 static void weapon_view_compose(void)
 {
 	for (int y = 0; y < VIEW_H; ++y)
@@ -1011,9 +1014,9 @@ void JE_itemScreen(void)
 						}
 
 						/* SYN: This is where it updates the screen for the weapon sim */
-						// Where the display's refresh times are known, the
-						// screen shows the preview's pictures between ticks
-						// until the next tick is due.
+						// Where the display's refresh times are known, show
+						// the preview's pictures between ticks until the next
+						// tick is due.
 						weapon_view_compose();
 						if (show_frames_until_next_tick(3, show_weapon_view))
 							setDelay(0);
@@ -2335,7 +2338,7 @@ void JE_initWeaponView(void)
 {
 	fill_rectangle_xy(VGAScreen, 8, 8, 144, 177, 0);
 
-	// The pictures between ticks start over: the last drawings recorded
+	// Reset the pictures between ticks, because the last recorded drawings
 	// belong to a level or to another weapon.
 	interp_reset();
 	memset(viewBefore, 0, sizeof(viewBefore));

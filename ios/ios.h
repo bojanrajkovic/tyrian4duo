@@ -24,11 +24,12 @@ bool ios_wait_frame(double *time);
 // Call it once every tick of a level.
 void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, int *dy);
 
-// Computes how far from its place to draw the ship in a picture shown between
-// two ticks, so that the ship is under the finger. `back` is the part of the
-// latest tick's movement that the picture hasn't shown yet, from 1 to 0. The
-// lead is in game pixels and in the directions ios_touch_take_drag uses. It's
-// zero while no tick is taking the drag, such as when the level is paused.
+// Computes the lead for a picture shown between two ticks. The lead is how far
+// the picture draws the ship from where it would otherwise be, so that the
+// ship is under the finger. `back` is the fraction, from 1 down to 0, of the
+// latest tick's movement that the picture hasn't shown yet. The lead is in
+// game pixels and in the directions ios_touch_take_drag uses. It's zero while
+// no tick is taking the drag, such as when the level is paused.
 void ios_touch_lead(float back, float *lead_x, float *lead_y);
 
 // Translates a finger event into the mouse and keyboard events the engine

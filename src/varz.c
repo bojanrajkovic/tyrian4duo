@@ -684,7 +684,8 @@ void JE_doSpecialShot(JE_byte playerNum, uint *armor, uint *shield)
 {
 	if (player[0].items.special > 0)
 	{
-		// The light that shows the weapon is ready doesn't move with the ship.
+		// With no owner, the light that shows the weapon is ready stays in
+		// place when the pictures between ticks lead the ship.
 		interp_owner(INTERP_NONE, 0);
 
 		if (shotRepeat[SHOT_SPECIAL] == 0 && specialWait == 0 && flareDuration < 2 && zinglonDuration < 2)
@@ -764,8 +765,9 @@ void JE_doSpecialShot(JE_byte playerNum, uint *armor, uint *shield)
 		// touch, a new press means lifting the finger that steers, so the
 		// mode button also fires the special weapon when the rear weapon has
 		// only one mode.
-		// Only a new press of the mode button counts as one, or the weapon
-		// would fire again when the button is let go.
+		// Only the tick in which the mode button goes down counts as a new
+		// press of the fire button. Otherwise the weapon would fire again
+		// after the mode button is released.
 		static bool modeButtonHeld = false;
 		const bool modeButton = button[4-1] && modeButtonFiresSpecial();
 		const bool modeButtonPressed = modeButton && !modeButtonHeld;

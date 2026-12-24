@@ -53,11 +53,11 @@ Sint16 JE_newEnemy(int enemyOffset, Uint16 eDatI, Sint16 uniqueShapeTableI);
 void JE_drawEnemy(int enemyOffset);
 void JE_starShowVGA(void);
 
-// Shows the pictures between the tick before the last one and the last one,
-// one for each time the display refreshes, until the next tick is due. A tick
-// is `delay` long, in the units setDelay takes. `show` gets each picture as a
-// surface laid out like game_screen and puts it on the display. Returns
-// false, having shown nothing, where the display's refresh times aren't known.
+// Shows the pictures between the last two ticks, one picture per display
+// refresh, until the next tick is due. A tick is `delay` long, in the units
+// setDelay takes. Each picture is passed to `show` as a surface laid out like
+// game_screen, and `show` puts it on the display. Returns false without
+// showing a picture where the display's refresh times aren't known.
 bool show_frames_until_next_tick(int delay, void (*show)(SDL_Surface *playfield));
 
 void JE_main(void);
