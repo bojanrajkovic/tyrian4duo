@@ -63,6 +63,9 @@ targets:
         CFBundleDisplayName: OpenTyrian2000
         UILaunchScreen: {}
         UIStatusBarHidden: true
+        # scene.m's UIApplication subclass, which tells SDL the interface's
+        # orientation.
+        NSPrincipalClass: TyrianApplication
         # Lets an iPhone with a 120 Hz display refresh faster than 60 Hz.
         CADisableMinimumFrameDurationOnPhone: true
         # The picture is laid out again for any window size, so every
