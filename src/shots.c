@@ -18,6 +18,7 @@
  */
 #include "shots.h"
 
+#include "interp.h"
 #include "player.h"
 #include "sprite.h"
 #include "video.h"
@@ -97,12 +98,16 @@ void simulate_player_shots(void)
 
 				if (anim_frame < 60000)
 				{
+					interp_owner(INTERP_PLAYER_SHOT, z);
+
 					if (anim_frame > 1000)
 						anim_frame = anim_frame % 1000;
 					if (anim_frame > 500)
 						blit_sprite2(VGAScreen, tempShotX+1, tempShotY, spriteSheet12, anim_frame - 500);
 					else
 						blit_sprite2(VGAScreen, tempShotX+1, tempShotY, spriteSheet8, anim_frame);
+
+					interp_owner(INTERP_NONE, 0);
 				}
 			}
 

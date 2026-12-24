@@ -78,8 +78,9 @@ name, and it goes away when that dialog closes.
 The app runs in any orientation and window size. In a tall window, a level
 shows the playfield at the window's full width with the status panel under it.
 
-The game runs at its original 34.78 ticks a second. During a level, the app
-draws in-between frames at the display's refresh rate, up to 120 Hz. Set the
+The game runs at its original 34.78 ticks a second. During a level, and in
+the shop's weapon preview, the app draws in-between frames at the display's
+refresh rate, up to 120 Hz. Set the
 TYRIAN_INTERP_CHECK environment variable to print the tick and frame rates and
 to check each tick's replay against the frame the game drew.
 

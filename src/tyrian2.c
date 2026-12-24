@@ -143,10 +143,7 @@ static void show_playfield(SDL_Surface *playfield)
 	JE_showVGA();
 }
 
-// Shows the pictures between the tick before the last one and the last one,
-// one for each time the display refreshes, until the next tick is due. Returns
-// false, having shown nothing, where the display's refresh times aren't known.
-static bool show_frames_until_next_tick(void)
+bool show_frames_until_next_tick(int delay, void (*show)(SDL_Surface *playfield))
 {
 	static double tick_shown;      // when the display shows the last tick's picture in full
 	static double shown_length;    // how long the display takes to get there from the tick before
@@ -154,7 +151,7 @@ static bool show_frames_until_next_tick(void)
 
 	// The next tick's length. It can differ from the last one's: the slow
 	// game speed alternates between two lengths.
-	const double tick_length = delayTime(frameCountMax) / 1000.0;
+	const double tick_length = delayTime(delay) / 1000.0;
 
 	for (; ; )
 	{
@@ -191,7 +188,7 @@ static bool show_frames_until_next_tick(void)
 #endif
 
 		SDL_Surface *const playfield = interp_render(1 - (tick_shown - frame_time) / shown_length);
-		show_playfield(playfield != NULL ? playfield : game_screen);
+		show(playfield != NULL ? playfield : game_screen);
 		frame_time = 0;
 	}
 }
@@ -206,7 +203,7 @@ void JE_starShowVGA(void)
 		{
 			show_playfield(game_screen);
 		}
-		else if (show_frames_until_next_tick())
+		else if (show_frames_until_next_tick(frameCountMax, show_playfield))
 		{
 			setDelay(frameCountMax);
 		}
