@@ -3394,6 +3394,9 @@ bool titleScreen(void)
 	size_t selectedIndex = MENU_ITEM_NEW_GAME;
 	size_t specialNameProgress[SA_ENGAGE] = { 0 };
 
+	// Whether the screen keyboard is up for typing a code.
+	bool typing = false;
+
 	const int xCenter = VGAScreen->w / 2;
 	const int yMenuItems = 104;
 	const int hMenuItem = 13;
@@ -3482,11 +3485,28 @@ bool titleScreen(void)
 			// Play demo after idle for 30 seconds.
 			if (SDL_GetTicks() - idleStartTick > 30000)
 			{
+				screenKeyboardShow(false);
+
 				fade_black(15);
 
 				play_demo = true;
 				return true;
 			}
+
+#ifdef __IPHONEOS__
+			// The codes typed at this screen need keys, so a finger held
+			// down brings up the screen keyboard.
+			if (mousedown && !typing && SDL_GetTicks() - idleStartTick > 600)
+			{
+				typing = true;
+				screenKeyboardShow(true);
+			}
+
+			// The picture shrinks to end above the keyboard when it's next
+			// shown, and the keyboard comes up while this loop waits.
+			if (typing)
+				JE_showVGA();
+#endif
 
 			SDL_Delay(16);
 
@@ -3569,7 +3589,10 @@ bool titleScreen(void)
 			case SDL_SCANCODE_SPACE:
 			case SDL_SCANCODE_RETURN:
 			{
-				action = true;
+				// The screen keyboard's Return key only closes the keyboard.
+				action = !typing;
+				screenKeyboardShow(false);
+				typing = false;
 				break;
 			}
 			case SDL_SCANCODE_ESCAPE:
@@ -3581,6 +3604,12 @@ bool titleScreen(void)
 			default:
 				break;
 			}
+		}
+
+		if (action)
+		{
+			screenKeyboardShow(false);
+			typing = false;
 		}
 
 		if (new_text)
@@ -3602,6 +3631,9 @@ bool titleScreen(void)
 
 					if (specialName[i][specialNameProgress[i]] == '\0')
 					{
+						screenKeyboardShow(false);
+						typing = false;
+
 						if (i + 1 == SA_DESTRUCT)
 						{
 							fade_black(10);
