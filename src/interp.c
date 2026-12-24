@@ -452,6 +452,24 @@ void interp_owner(InterpOwner new_owner, unsigned int index)
 	ordinal = 0;
 }
 
+static Uint32 paused_owner;
+static Uint16 paused_ordinal;
+
+void interp_owner_pause(void)
+{
+	paused_owner = owner;
+	paused_ordinal = ordinal;
+
+	owner = 0;
+	ordinal = 0;
+}
+
+void interp_owner_resume(void)
+{
+	owner = paused_owner;
+	ordinal = paused_ordinal;
+}
+
 void interp_fraction(float new_fraction)
 {
 	fraction = new_fraction;

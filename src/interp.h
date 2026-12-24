@@ -88,6 +88,12 @@ void interp_end_tick(void);
 // Sets the owner of the drawings that follow.
 void interp_owner(InterpOwner owner, unsigned int index);
 
+// Between these two calls, drawings have no owner. After them, the owner's
+// drawings are counted from where they left off, so each still matches the
+// same drawing in the tick before.
+void interp_owner_pause(void);
+void interp_owner_resume(void);
+
 // Says that the drawings that follow really belong `fraction` of a pixel to
 // the right of where they're drawn. The background layers follow the ship
 // sideways in whole pixels, a fraction of its speed, so they move a pixel on

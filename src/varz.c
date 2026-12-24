@@ -686,14 +686,14 @@ void JE_doSpecialShot(JE_byte playerNum, uint *armor, uint *shield)
 	{
 		// With no owner, the light that shows the weapon is ready stays in
 		// place when the pictures between ticks lead the ship.
-		interp_owner(INTERP_NONE, 0);
+		interp_owner_pause();
 
 		if (shotRepeat[SHOT_SPECIAL] == 0 && specialWait == 0 && flareDuration < 2 && zinglonDuration < 2)
 			blit_sprite2(VGAScreen, 47, 4, spriteSheet9, 94);
 		else
 			blit_sprite2(VGAScreen, 47, 4, spriteSheet9, 93);
 
-		interp_owner(INTERP_PLAYER, playerNum - 1);
+		interp_owner_resume();
 	}
 
 	if (shotRepeat[SHOT_SPECIAL] > 0)
