@@ -1,0 +1,113 @@
+Tyrian 2000's levels, by episode.
+
+Each episode has a script, levelsN.dat, made of numbered sections. A section
+is a shop visit, a choice of route, a cutscene, or a level. The table gives
+the section that starts each level and the name the status panel shows for it.
+A name marked "bonus" is a bonus level, and one that appears more than once is
+reached by different routes.
+
+To start a game at a level, set TYRIAN_START to "episode,section" in the
+environment. The game then skips the Christmas prompt and the menus, and
+starts a one-player game at Normal difficulty with 1,000,000 cash. For
+example, TYRIAN_START=1,3 starts the first level. In the iOS simulator:
+
+    SIMCTL_CHILD_TYRIAN_START=1,3 xcrun simctl launch booted <bundle id>
+
+A section that isn't in the table runs whatever the script has there, such as
+a shop visit that leads on to the next level.
+
+
+Episode 1
+
+  section  level
+        3  TYRIAN
+        5  ASTEROID1
+        6  ASTEROID2
+       10  SAVARA
+       13  MINES
+       16  BUBBLES
+       19  DELIANI
+       21  ASTEROID?
+       23  MINEMAZE
+       25  BONUS  (bonus)
+       28  HOLES
+       29  SAVARA
+       31  SOH JIN
+       33  WINDY  (bonus)
+       36  ASSASSIN
+       38  SAVARA V
+       41  ** ALE **
+       43  DELI
+       44  SAVARA
+
+Episode 2
+
+  section  level
+        2  TORM
+        4  GYGES
+        6  BONUS  (bonus)
+        8  ASTCITY
+       10  SOH JIN
+       12  GRYPHON
+       15  GEM WAR
+       17  MARKERS
+       19  MISTAKES
+       21  BOTANY A
+       22  BOTANY B
+       24  BONUS  (bonus)
+
+Episode 3
+
+  section  level
+        2  GAUNTLET
+        4  IXMUCANE
+        6  BONUS  (bonus)
+        8  STARGATE
+       10  CAMANIS
+       12  FLEET
+       15  AST. CITY
+       17  TYRIAN X
+       19  SAWBLADES
+       21  SAVARA Y
+       23  New Deli
+       25  MACES  (bonus)
+
+Episode 4
+
+  section  level
+        2  SURFACE  (Surface of Ixmucane)
+        4  LAVA RUN  (Lava 4)
+        6  CORE  (Lava 1)
+        8  ?TUNNEL?  (Secret Tunnel)
+       10  ICE EXIT  (Exiting Ixmucane  (Ice))
+       12  HARVEST  (Return to Deliani (Harvest))
+       14  UNDERDELI  (Return to Deliani (Tec))
+       16  SAVARA IV  (Return again to Savara)
+       18  DREAD-NOT  (The "Fleet")
+       20  EYESPY  (Giger Eye)
+       22  BRAINIAC  (Brainiac - Next to last level)
+       25  NOSE DRIP  (Nose Drip - The final boss.)
+       27  WINDY  (bonus, Windy II - A harder maze  (Secret))
+       29  DESERTRUN  (bonus, Desert Run - Return to the surface (secret))
+       31  LAVA EXIT  (Lava III Exit)
+       36  SIDE EXIT  (Lava 2)
+       40  TIME WAR  (Time War)
+       45  SQUADRON  (Time War)
+       47  APPROACH  (Savara 6)
+       50  ICESECRET  (Secret Camanis research base)
+
+Episode 5
+
+  section  level
+        2  ASTEROIDS
+        3  STATION
+        4  SAVARA
+        5  SAVARA
+        6  SAVARA
+        7  SAVARA
+       10  AST ROCK
+       11  MINERS
+       13  SAVARA
+       14  CORAL
+       16  STATION
+       18  FRUIT

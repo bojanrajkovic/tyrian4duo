@@ -45,6 +45,7 @@ where they cover the top of the picture.
 In a level, the cash readout is at the top middle of the playfield, because
 the touch buttons use the bottom corners.
 ios/make-icon.py draws the app icon.
+doc/levels.txt lists every level and how to start the game at one.
 
 == Touch Controls (iOS) ========================================================
 

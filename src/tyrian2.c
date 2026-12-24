@@ -3406,6 +3406,26 @@ bool titleScreen(void)
 	if (shopSpriteSheet.data == NULL)
 		JE_loadCompShapes(&shopSpriteSheet, '1');  // need mouse pointer sprites
 
+	// For testing a level: TYRIAN_START="episode,section" skips the menus
+	// once and starts a one-player game at that section of the episode's
+	// script. doc/levels.txt lists each level's section.
+	static bool startTaken = false;
+	const char *const start = SDL_getenv("TYRIAN_START");
+	int episode, section;
+	if (!startTaken && start != NULL && sscanf(start, "%d,%d", &episode, &section) == 2 &&
+	    episode >= 1 && episode <= EPISODE_AVAILABLE && episodeAvail[episode - 1] && section >= 1)
+	{
+		startTaken = true;
+
+		JE_initEpisode(episode);
+		initial_episode_num = episodeNum;
+		initialDifficulty = difficultyLevel = DIFFICULTY_NORMAL;
+		player[0].cash = 1000000;  // enough to outfit the ship for a late level
+		gameLoaded = true;
+		mainLevel = section;
+		return true;
+	}
+
 	bool restart = true;
 
 	size_t selectedIndex = MENU_ITEM_NEW_GAME;

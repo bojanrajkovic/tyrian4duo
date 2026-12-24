@@ -813,7 +813,7 @@ int main(int argc, char *argv[])
 	JE_loadPals();
 	JE_loadMainShapeTables(xmas ? "tyrianc.shp" : "tyrian.shp");
 
-	if (xmas && !override_xmas && !xmas_prompt())
+	if (xmas && !override_xmas && (SDL_getenv("TYRIAN_START") != NULL || !xmas_prompt()))
 	{
 		xmas = false;
 
