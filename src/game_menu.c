@@ -158,6 +158,11 @@ void JE_itemScreen(void)
 {
 	bool quit = false;
 
+	// A click on a menu row or a power arrow acts when the button goes down,
+	// and the menu is drawn again at once. While this is set the button is
+	// still down from that click, which mustn't act a second time.
+	bool clickHeld = false;
+
 	if (shopSpriteSheet.data == NULL)
 		JE_loadCompShapes(&shopSpriteSheet, '1');
 
@@ -993,6 +998,11 @@ void JE_itemScreen(void)
 				push_joysticks_as_keyboard();
 				service_SDL_events(false);
 				mouseButton = JE_mousePosition(&mouseX, &mouseY);
+				if (clickHeld)
+				{
+					clickHeld = mouseButton > 0;
+					mouseButton = 0;
+				}
 				inputDetected = newkey || mouseButton > 0;
 
 				if (curMenu != MENU_LOAD_SAVE)
@@ -1213,7 +1223,7 @@ void JE_itemScreen(void)
 					}
 				}
 
-				wait_noinput(false, true, false);
+				clickHeld = true;
 			}
 
 			if (curMenu == MENU_UPGRADE_SUB &&
@@ -1233,7 +1243,7 @@ void JE_itemScreen(void)
 
 						break;
 					}
-					wait_noinput(false, true, false);
+					clickHeld = true;
 				}
 
 				if ((mouseX >= 119) && (mouseX <= 131) && (mouseY >= 149) && (mouseY <= 168))
@@ -1250,7 +1260,7 @@ void JE_itemScreen(void)
 
 						break;
 					}
-					wait_noinput(false, true, false);
+					clickHeld = true;
 				}
 			}
 		}
