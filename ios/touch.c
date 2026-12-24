@@ -158,11 +158,10 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 	{
 		// A column at the left: the menu button at the top, the others
 		// stacked up from the bottom. It's centered in the bar beside the
-		// picture when the bar is wide enough, and overlaps the picture
-		// otherwise.
-		float x = safe.x + gap;
-		if (picture->x >= x + size + gap)
-			x = (picture->x - size) / 2;
+		// picture when the bar is wide enough, and otherwise sits at the
+		// picture's left edge, where it covers the least of the playfield.
+		// Like the picture, it ignores the safe area at the sides.
+		const float x = picture->x >= size + 2 * gap ? (picture->x - size) / 2 : picture->x + gap;
 
 		for (int i = 0; i < BUTTON_COUNT; ++i)
 		{
