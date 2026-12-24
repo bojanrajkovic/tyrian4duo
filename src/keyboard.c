@@ -281,12 +281,16 @@ void service_SDL_events(JE_boolean clear_new)
 				SDL_ShowCursor(mouse_x < 0 || mouse_x >= vga_width ||
 				               mouse_y < 0 || mouse_y >= vga_height ? SDL_TRUE : SDL_FALSE);
 
+#ifndef __IPHONEOS__  // A finger needs no pointer drawn under it.
 				if (ev.motion.xrel != 0 || ev.motion.yrel != 0)
 					mouseInactive = false;
+#endif
 				break;
 
 			case SDL_MOUSEBUTTONDOWN:
+#ifndef __IPHONEOS__
 				mouseInactive = false;
+#endif
 
 				// fall through
 			case SDL_MOUSEBUTTONUP:
