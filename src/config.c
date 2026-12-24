@@ -516,6 +516,13 @@ void JE_initProcessorType(void)
 	/* SYN: Originally this proc looked at your hardware specs and chose appropriate options. We don't care, so I'll just set
 	   decent defaults here. */
 
+#ifdef __IPHONEOS__
+	// Every phone can draw the most detail, and the other speeds only made
+	// sense for matching the game to a slow or fast PC.
+	processorType = 4;
+	gameSpeed = 4;
+#endif
+
 	wild = false;
 	superWild = false;
 	smoothScroll = true;

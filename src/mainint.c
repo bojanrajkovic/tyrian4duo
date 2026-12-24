@@ -1539,13 +1539,26 @@ JE_boolean JE_inGameSetup(void)
 
 	const size_t helpIndexes[] = { 14, 14, 27, 28, 25, 26 };
 
+	// The rows of the menu, top to bottom.
+	static const size_t items[] =
+	{
+		MENU_ITEM_MUSIC_VOLUME,
+		MENU_ITEM_EFFECTS_VOLUME,
+#ifndef __IPHONEOS__
+		MENU_ITEM_DETAIL_LEVEL,
+		MENU_ITEM_GAME_SPEED,
+#endif
+		MENU_ITEM_RETURN_TO_GAME,
+		MENU_ITEM_QUIT,
+	};
+
 	if (shopSpriteSheet.data == NULL)
 		JE_loadCompShapes(&shopSpriteSheet, '1');  // need mouse pointer sprites
 
 	bool restart = true;
 
-	const size_t menuItemsCount = COUNTOF(inGameText);
-	size_t selectedIndex = MENU_ITEM_MUSIC_VOLUME;
+	const size_t menuItemsCount = COUNTOF(items);
+	size_t selectedIndex = 0;
 
 	const int yMenuItems = 20;
 	const int dyMenuItems = 20;
@@ -1584,13 +1597,13 @@ JE_boolean JE_inGameSetup(void)
 		{
 			const int y = yMenuItems + dyMenuItems * i;
 
-			const char *const name = inGameText[i];
+			const char *const name = inGameText[items[i]];
 
 			const bool selected = i == selectedIndex;
 
 			draw_font_hv_shadow(VGAScreen, xMenuItemName, y, name, normal_font, left_aligned, 15, -4 + (selected ? 2 : 0), false, 2);
 
-			switch (i)
+			switch (items[i])
 			{
 			case MENU_ITEM_MUSIC_VOLUME:
 			{
@@ -1616,7 +1629,7 @@ JE_boolean JE_inGameSetup(void)
 		}
 
 		// Draw help text.
-		JE_outTextAdjust(VGAScreen, 10, 147, mainMenuHelp[helpIndexes[selectedIndex]], 14, 6, TINY_FONT, true);
+		JE_outTextAdjust(VGAScreen, 10, 147, mainMenuHelp[helpIndexes[items[selectedIndex]]], 14, 6, TINY_FONT, true);
 
 		service_SDL_events(true);
 
@@ -1676,7 +1689,7 @@ JE_boolean JE_inGameSetup(void)
 							// Act on menu item via value.
 							else if (lastmouse_x >= xMenuItemValue && lastmouse_x < xMenuItemValue + wMenuItemValue)
 							{
-								switch (i)
+								switch (items[i])
 								{
 								case MENU_ITEM_MUSIC_VOLUME:
 								{
@@ -1776,7 +1789,7 @@ JE_boolean JE_inGameSetup(void)
 			}
 			case SDL_SCANCODE_W:
 			{
-				if (selectedIndex == MENU_ITEM_DETAIL_LEVEL)
+				if (items[selectedIndex] == MENU_ITEM_DETAIL_LEVEL)
 				{
 					processorType = 6;
 					JE_initProcessorType();
@@ -1790,7 +1803,7 @@ JE_boolean JE_inGameSetup(void)
 
 		if (action)
 		{
-			switch (selectedIndex)
+			switch (items[selectedIndex])
 			{
 			case MENU_ITEM_MUSIC_VOLUME:
 			{
@@ -1837,7 +1850,7 @@ JE_boolean JE_inGameSetup(void)
 		}
 		else if (leftAction)
 		{
-			switch (selectedIndex)
+			switch (items[selectedIndex])
 			{
 			case MENU_ITEM_MUSIC_VOLUME:
 			{
@@ -1877,7 +1890,7 @@ JE_boolean JE_inGameSetup(void)
 		}
 		else if (rightAction)
 		{
-			switch (selectedIndex)
+			switch (items[selectedIndex])
 			{
 			case MENU_ITEM_MUSIC_VOLUME:
 			{
