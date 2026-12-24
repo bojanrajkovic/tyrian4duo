@@ -20,6 +20,8 @@
 
 #include <QuartzCore/CABase.h>
 
+#include <stdio.h>
+
 enum
 {
 	BUTTON_MENU,
@@ -331,6 +333,12 @@ static int take_drag(float *pending, int min, int max)
 
 void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, int *dy)
 {
+	// The system holds touches until the game asks for events, and the game
+	// last asked a whole tick ago. Ask now, so that the newest position
+	// recorded is at most one delivery old. The events themselves wait in
+	// SDL's queue for the game to handle later in the tick.
+	SDL_PumpEvents();
+
 	// Finger events only say where the finger was when the game last asked,
 	// which is a different length of time ago on each tick.
 	const double time = finger_tick_time(CACurrentMediaTime(), delayTime(frameCountMax) / 1000.0);
@@ -341,6 +349,18 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 	    SDL_GetRendererOutputSize(SDL_GetRenderer(main_window), &output_w, &output_h) == 0)
 	{
 		drag_to(x * output_w, y * output_h);
+
+		// With TYRIAN_INTERP_CHECK set, report how the reads are going.
+		static int check = -1;
+		static unsigned int reads, short_reads;
+		if (check == -1)
+			check = SDL_getenv("TYRIAN_INTERP_CHECK") != NULL;
+		if (check && ++reads % 100 == 0)
+		{
+			fprintf(stderr, "drag: reads the finger %.1f ms back, %u of 100 reads may be short\n",
+			        finger_lag() * 1000, finger_short_reads - short_reads);
+			short_reads = finger_short_reads;
+		}
 	}
 
 	*dx = take_drag(&pending_x, min_x, max_x);

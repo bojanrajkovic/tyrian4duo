@@ -52,9 +52,12 @@ static CGRect keyboardFrame;
 - (void)record:(NSSet<UITouch *> *)touches event:(UIEvent *)event first:(BOOL)first
 {
 	const CGSize size = self.view.bounds.size;
+	NSTimeInterval newest = 0;
 
 	for (UITouch *touch in touches)
 	{
+		newest = MAX(newest, touch.timestamp);
+
 		// One event can hold several positions sensed since the last one.
 		for (UITouch *sample in [event coalescedTouchesForTouch:touch] ?: @[ touch ])
 		{
@@ -64,6 +67,9 @@ static CGRect keyboardFrame;
 			finger_sample((long long)(size_t)touch, sample.timestamp, point.x / size.width, point.y / size.height, first);
 		}
 	}
+
+	// The system delivers touches once for each refresh of the display.
+	finger_delivered(CACurrentMediaTime() - newest, 1.0 / connectedScene.screen.maximumFramesPerSecond);
 }
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { [self record:touches event:event first:YES]; }

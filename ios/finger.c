@@ -14,13 +14,13 @@ typedef struct
 static Sample samples[SAMPLE_COUNT];
 static unsigned int recorded;  // samples ever recorded; the newest is at (recorded - 1) % SAMPLE_COUNT
 
-// The screen reports a finger only when it moves. Samples this close together
-// mean it's moving now, so its path can be continued past the newest sample.
-static const double moving_gap = 0.020;
+// The youngest that a delivery's newest sample has been, which is how long the
+// system takes to deliver a position it has just sensed. It starts high and
+// comes down to what deliveries show.
+static double freshest = 0.030;
+static double delivery_period = 1.0 / 60;
 
-// The farthest past the newest sample that the path is continued. A tick reads
-// the finger at most a refresh after the newest sample reached the app.
-static const double longest_guess = 0.012;
+unsigned int finger_short_reads;
 
 void finger_sample(long long finger, double time, float x, float y, bool first)
 {
@@ -36,10 +36,21 @@ void finger_sample(long long finger, double time, float x, float y, bool first)
 	samples[recorded++ % SAMPLE_COUNT] = (Sample){ finger, time, x, y };
 }
 
+void finger_delivered(double age, double period)
+{
+	delivery_period = period;
+
+	// Most deliveries wait for the game to ask for events and so are older
+	// than this. Drift up slowly in case the system has become slower.
+	if (age < freshest)
+		freshest = age;
+	else
+		freshest += 0.00002;
+}
+
 bool finger_position(long long finger, double time, float *x, float *y)
 {
 	const Sample *newer = NULL;  // the finger's sample after the one being looked at
-	bool past_newest = false;
 
 	// From the newest sample back.
 	for (unsigned int i = recorded, looked = 0; i > 0 && looked < SAMPLE_COUNT; --i, ++looked)
@@ -48,48 +59,42 @@ bool finger_position(long long finger, double time, float *x, float *y)
 		if (sample->finger != finger)
 			continue;
 
-		if (past_newest)
-		{
-			// `newer` is the newest sample and this is the one before it.
-			const double gap = newer->time - sample->time, ahead = time - newer->time;
-			if (gap > 0 && gap <= moving_gap && ahead <= longest_guess)
-			{
-				*x += (newer->x - sample->x) * (ahead / gap);
-				*y += (newer->y - sample->y) * (ahead / gap);
-			}
-			return true;
-		}
-
 		if (sample->time > time)
 		{
 			newer = sample;
 			continue;
 		}
 
+		*x = sample->x;
+		*y = sample->y;
+
 		if (newer != NULL)
 		{
 			const double along = (time - sample->time) / (newer->time - sample->time);
-			*x = sample->x + (newer->x - sample->x) * along;
-			*y = sample->y + (newer->y - sample->y) * along;
-			return true;
+			*x += (newer->x - sample->x) * along;
+			*y += (newer->y - sample->y) * along;
 		}
-
-		*x = sample->x;
-		*y = sample->y;
-		newer = sample;
-		past_newest = true;
+		else if (time - sample->time < delivery_period)
+		{
+			++finger_short_reads;
+		}
+		return true;
 	}
 
 	if (newer == NULL)
 		return false;
 
-	if (!past_newest)
-	{
-		// `time` is before the oldest sample kept.
-		*x = newer->x;
-		*y = newer->y;
-	}
+	// `time` is before the oldest sample kept.
+	*x = newer->x;
+	*y = newer->y;
 	return true;
+}
+
+double finger_lag(void)
+{
+	// A sample can be a whole delivery older than the freshest when the game
+	// asks. The rest covers the spread in how long a delivery takes.
+	return freshest + delivery_period + 0.003;
 }
 
 double finger_tick_time(double now, double tick_length)
@@ -103,5 +108,5 @@ double finger_tick_time(double now, double tick_length)
 	if (time > now || time < now - 0.025)
 		time = now;
 
-	return time;
+	return time - finger_lag();
 }
