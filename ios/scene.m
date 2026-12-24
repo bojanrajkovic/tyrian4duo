@@ -171,36 +171,6 @@ bool ios_wait_frame(double *time)
 	return true;
 }
 
-void ios_fit_view(SDL_Window *window)
-{
-	SDL_SysWMinfo info;
-	SDL_VERSION(&info.version);
-	if (!SDL_GetWindowWMInfo(window, &info))
-		return;
-
-	UIView *view = info.info.uikit.window.rootViewController.view;
-	if (view.superview == nil || CGRectEqualToRect(view.frame, view.superview.bounds))
-		return;
-
-	SDL_Log("view was %gx%g in a %gx%g window", view.frame.size.width, view.frame.size.height,
-	        view.superview.bounds.size.width, view.superview.bounds.size.height);
-	view.frame = view.superview.bounds;
-
-	// Gives the renderer's output its new size before the next picture.
-	[view layoutIfNeeded];
-}
-
-// SDL sizes its view from the screen each time the app becomes active, as it
-// does when Notification Center closes, and reports the new size at once.
-// Putting the size right here means the wrong one is never shown, even on a
-// screen that the game doesn't redraw until it's touched.
-static int fit_view_when_resized(void *window, SDL_Event *event)
-{
-	if (event->type == SDL_WINDOWEVENT && event->window.event == SDL_WINDOWEVENT_RESIZED)
-		ios_fit_view(window);
-	return 0;
-}
-
 void ios_init_window(SDL_Window *window)
 {
 	[NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillChangeFrameNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
@@ -234,8 +204,6 @@ void ios_init_window(SDL_Window *window)
 	recorder.cancelsTouchesInView = NO;
 	recorder.delaysTouchesEnded = NO;
 	[info.info.uikit.window addGestureRecognizer:recorder];
-
-	SDL_AddEventWatch(fit_view_when_resized, window);
 
 	start_frame_clock();
 }

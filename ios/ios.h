@@ -52,11 +52,6 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger);
 // about to read its events.
 void ios_touch_poll(void);
 
-// Makes SDL's view fill the app's scene. SDL sizes the view from the screen,
-// but a scene can be smaller than the screen or turned the other way. Call it
-// before asking the renderer for its output size.
-void ios_fit_view(SDL_Window *window);
-
 // Gives the widths, in points, of the window's edges that the sensor housing,
 // rounded corners, or home indicator cover, and returns the number of pixels
 // in a point. Also gives the height, in points, of the part of the window
