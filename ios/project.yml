@@ -2,7 +2,7 @@
 # create OpenTyrian2000.xcodeproj.
 name: OpenTyrian2000
 options:
-  bundleIdPrefix: local.tyrian4duo
+  bundleIdPrefix: com.coderinserepeat
   deploymentTarget:
     iOS: "18.0"
 targets:
@@ -46,6 +46,9 @@ targets:
           # the real data files, where the code then truncates safely.
           - NDEBUG
           - TYRIAN_DIR=\"data\"
+        PRODUCT_BUNDLE_IDENTIFIER: com.coderinserepeat.opentyrian2000
+        DEVELOPMENT_TEAM: FP2BC7CW97
+        CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"
         MARKETING_VERSION: "2000.20250408"
         CURRENT_PROJECT_VERSION: 1
