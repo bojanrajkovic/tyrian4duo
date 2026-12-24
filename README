@@ -32,6 +32,26 @@ Then open ios/OpenTyrian2000.xcodeproj and run the OpenTyrian2000 scheme.
 Xcode copies data/ into the app. Saved games and settings go in the app's
 Documents folder.
 
+To run on a device, set DEVELOPMENT_TEAM in ios/project.yml to your own team
+and run xcodegen again.
+
+== Touch Controls (iOS) ========================================================
+
+tap              -- choose a menu item (twice in the shop: select, then confirm)
+drag anywhere    -- move the ship by the distance the finger moves; the main
+                    weapons fire while the finger is down
+menu button      -- in-game menu (Esc)
+arrow buttons    -- fire left/right sidekick
+up/down button   -- toggle rear weapon mode
+
+The app runs in any orientation and window size. In a tall window, a level
+shows the playfield at the window's full width with the status panel under it.
+
+The game runs at its original 34.78 ticks a second. During a level, the app
+draws in-between frames at the display's refresh rate, up to 120 Hz. Set the
+TYRIAN_INTERP_CHECK environment variable to print the tick and frame rates and
+to check each tick's replay against the frame the game drew.
+
 == Keyboard Controls ===========================================================
 
 alt-enter      -- toggle full-screen
