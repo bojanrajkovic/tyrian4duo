@@ -59,6 +59,15 @@ void deinit_video(void);
 void JE_clr256(SDL_Surface *);
 void JE_showVGA(void);
 
+// A part of the game's screen and where the window shows it. `src` is in game
+// pixels and `dst` in the renderer's output pixels.
+typedef struct
+{
+	SDL_Rect src, dst;
+} VideoPiece;
+
+enum { VIDEO_MAX_PIECES = 3 };
+
 // Waits for the display's next refresh and gives the time, in seconds, at which
 // a frame drawn now will be shown. Returns false where that isn't known.
 bool video_wait_frame(double *time);

@@ -3,6 +3,8 @@
 #ifndef IOS_H
 #define IOS_H
 
+#include "video.h"
+
 #include "SDL.h"
 
 #include <stdbool.h>
@@ -29,7 +31,7 @@ float ios_fit_window(SDL_Window *window, float *top, float *left, float *bottom,
 // Moves the picture to where it belongs in a window of the given size, in
 // pixels, and lays the buttons out around it. In a tall window the picture
 // goes to the top, which leaves the rest for thumbs.
-void ios_layout(SDL_Rect *picture, int output_w, int output_h);
+int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h);
 
 // Draws the on-screen buttons over the frame the renderer is about to present.
 void ios_touch_draw(SDL_Renderer *renderer);

@@ -51,8 +51,16 @@ static bool button_shown(int button)
 	return button == BUTTON_MENU || mouseRelativeEnabled;
 }
 
-void ios_layout(SDL_Rect *picture, int output_w, int output_h)
+// The game's screen during a level: the playfield with the bar under it, and
+// the two halves of the status panel at its right.
+static const SDL_Rect playfield_src = { 0, 0, 264, 200 };
+static const SDL_Rect panel_src[2] = { { 264, 0, 56, 110 }, { 264, 110, 56, 90 } };
+
+int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 {
+	SDL_Rect *const picture = &pieces[0].dst;
+	int piece_count = 1;
+
 	float top, left, bottom, right;
 	const float scale = ios_fit_window(main_window, &top, &left, &bottom, &right);
 	const SDL_FRect safe = { left * scale, top * scale, output_w - (left + right) * scale, output_h - (top + bottom) * scale };
@@ -62,6 +70,33 @@ void ios_layout(SDL_Rect *picture, int output_w, int output_h)
 	if (output_h > output_w)
 	{
 		picture->y = safe.y;
+
+		// The size of a game pixel if the playfield alone fills the width.
+		const float pixel_w = safe.w / playfield_src.w;
+		const float pixel_h = pixel_w * picture->h * pieces[0].src.w / (picture->w * pieces[0].src.h);
+
+		// The status panel then goes under the playfield, its halves side by
+		// side, as large as the space there allows.
+		const float room = safe.y + safe.h - (safe.y + playfield_src.h * pixel_h) - 2 * gap;
+		const float panel = SDL_min(1, room / (panel_src[0].h * pixel_h));
+
+		// In a level the whole picture leaves most of a tall window empty.
+		// Half size is the smallest at which the panel's text can be read.
+		if (mouseRelativeEnabled && panel >= 0.5f)
+		{
+			pieces[0].src = playfield_src;
+			*picture = (SDL_Rect){ safe.x, safe.y, safe.w, playfield_src.h * pixel_h };
+
+			float x = safe.x + safe.w - gap;
+			for (int i = 1; i >= 0; --i)
+			{
+				const SDL_Rect *src = &panel_src[i];
+				x -= src->w * pixel_w * panel;
+				pieces[1 + i] = (VideoPiece){ *src, { x, picture->y + picture->h + gap, src->w * pixel_w * panel, src->h * pixel_h * panel } };
+				x -= gap;
+			}
+			piece_count = 3;
+		}
 
 		// The menu button goes under the picture, and the others in a row
 		// along the bottom, where a thumb rests.
@@ -92,6 +127,8 @@ void ios_layout(SDL_Rect *picture, int output_w, int output_h)
 				button_rects[i] = (SDL_FRect){ x, safe.y + safe.h - (BUTTON_COUNT - i) * (size + gap), size, size };
 		}
 	}
+
+	return piece_count;
 }
 
 static void push_key(int button, bool down)

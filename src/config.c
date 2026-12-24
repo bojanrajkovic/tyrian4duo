@@ -212,7 +212,12 @@ bool load_opentyrian_config(void)
 {
 	// defaults
 	fullscreen_display = -1;
+#ifdef __IPHONEOS__
+	// The renderer does the enlarging there, so a software scaler only costs time.
+	set_scaler_by_name("None");
+#else
 	set_scaler_by_name("Scale2x");
+#endif
 	memcpy(keySettings, defaultKeySettings, sizeof(keySettings));
 	memcpy(mouseSettings, defaultMouseSettings, sizeof(mouseSettings));
 	
