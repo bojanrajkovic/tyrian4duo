@@ -32,6 +32,12 @@ static bool dragging;
 static SDL_FingerID drag_finger;
 static float drag_x, drag_y;  // last position, in renderer pixels
 
+// How far the finger has dragged that the ship hasn't moved yet, in game pixels.
+static float pending_x, pending_y;
+
+// The farthest a drag moves the ship in a tick. The mouse can move it this far.
+enum { MAX_DRAG = 12 };
+
 static SDL_Scancode button_scancode(int button)
 {
 	switch (button)
@@ -201,6 +207,7 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 			// Move the pointer here without reporting motion, then press.
 			drag_x = x;
 			drag_y = y;
+			pending_x = pending_y = 0;
 			push_mouse_motion(x, y);
 			push_mouse_button(true);
 		}
@@ -208,7 +215,22 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 
 	case SDL_FINGERMOTION:
 		if (dragging && finger->fingerId == drag_finger)
-			push_mouse_motion(x, y);
+		{
+			if (mouseRelativeEnabled)
+			{
+				float dx = x - drag_x, dy = y - drag_y;
+				scaleWindowDistanceToScreen(&dx, &dy);
+				pending_x += dx;
+				pending_y += dy;
+
+				drag_x = x;
+				drag_y = y;
+			}
+			else
+			{
+				push_mouse_motion(x, y);
+			}
+		}
 		break;
 
 	case SDL_FINGERUP:
@@ -229,6 +251,27 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 		}
 		break;
 	}
+}
+
+static int take_drag(float *pending, int min, int max)
+{
+	const int wanted = SDL_clamp((int)*pending, -MAX_DRAG, MAX_DRAG);
+	const int allowed = SDL_clamp(wanted, min, max);
+
+	// At the edge of the playfield, forget the rest of the drag so that the
+	// ship turns back as soon as the finger does.
+	if (allowed != wanted)
+		*pending = 0;
+	else
+		*pending -= allowed;
+
+	return allowed;
+}
+
+void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, int *dy)
+{
+	*dx = take_drag(&pending_x, min_x, max_x);
+	*dy = take_drag(&pending_y, min_y, max_y);
 }
 
 static void fill_triangle(SDL_Renderer *renderer, SDL_Color color,

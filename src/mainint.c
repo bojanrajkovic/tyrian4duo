@@ -18,6 +18,10 @@
  */
 #include "mainint.h"
 
+#ifdef __IPHONEOS__
+#include "ios.h"
+#endif
+
 #include "backgrnd.h"
 #include "config.h"
 #include "editship.h"
@@ -3819,6 +3823,26 @@ redo:
 				else if (mouseYC < -2)
 					accelYC--;
 
+#ifdef __IPHONEOS__
+				// A finger drags the ship by the distance the finger moves.
+				// The mouse code above doesn't suit that: it moves the ship
+				// a quarter of the distance and leaves it drifting. This move
+				// comes after the acceleration is worked out so that it adds
+				// no drift either.
+				if ((inputDevice == 0 || inputDevice == 2) && !play_demo)
+				{
+					// This filter shows the playfield upside down.
+					const bool flipped = smoothies[9-1];
+
+					int dx, dy;
+					ios_touch_take_drag(40 - this_player->x, 256 - this_player->x,
+					                    flipped ? this_player->y - 160 : 10 - this_player->y,
+					                    flipped ? this_player->y - 10 : 160 - this_player->y,
+					                    &dx, &dy);
+					this_player->x += dx;
+					this_player->y += flipped ? -dy : dy;
+				}
+#endif
 			}   /*endLevel*/
 
 #ifdef WITH_NETWORK

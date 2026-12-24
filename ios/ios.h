@@ -18,6 +18,11 @@ void ios_init_window(SDL_Window *window);
 // refreshing, as when the app is in the background.
 bool ios_wait_frame(double *time);
 
+// Gives how far, in game pixels, the ship should move this tick to follow the
+// finger that drags it, and keeps what's left for later ticks. The limits are
+// how far the ship can go in each direction; a drag past one is forgotten.
+void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, int *dy);
+
 // Translates a finger event into the mouse and keyboard events the engine
 // already handles, and pushes them onto the SDL event queue.
 void ios_touch_event(const SDL_TouchFingerEvent *finger);
