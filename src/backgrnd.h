@@ -65,4 +65,7 @@ void blur_filter(SDL_Surface *dst, SDL_Surface *src);
 void initialize_starfield(void);
 void update_and_draw_starfield(SDL_Surface* surface, int move_speed);
 
+// Draws one star of the starfield at a pixel of the surface.
+void draw_star(SDL_Surface *surface, int x, int y, Uint8 color);
+
 #endif /* BACKGRND_H */

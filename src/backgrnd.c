@@ -520,38 +520,50 @@ void initialize_starfield(void)
 	}
 }
 
+void draw_star(SDL_Surface *surface, int x, int y, Uint8 color)
+{
+	// Stars show in the playfield's rows only.
+	if (y < 0 || y >= 177)
+		return;
+
+	interp_record(INTERP_OP_STAR, surface, x, y, NULL, color, 0, 0);
+
+	Uint8 *const p = (Uint8 *)surface->pixels;
+	const int position = y * surface->pitch + x;
+
+	if (p[position] == 0)
+	{
+		p[position] = color;
+	}
+
+	// If star is bright enough, draw surrounding pixels
+	if (color - 4 >= STARFIELD_HUE)
+	{
+		if (p[position + 1] == 0)
+			p[position + 1] = color - 4;
+
+		if (position > 0 && p[position - 1] == 0)
+			p[position - 1] = color - 4;
+
+		if (p[position + surface->pitch] == 0)
+			p[position + surface->pitch] = color - 4;
+
+		if (position >= surface->pitch && p[position - surface->pitch] == 0)
+			p[position - surface->pitch] = color - 4;
+	}
+}
+
 void update_and_draw_starfield(SDL_Surface* surface, int move_speed)
 {
-	Uint8* p = (Uint8*)surface->pixels;
-
 	for (int i = MAX_STARS-1; i >= 0; --i)
 	{
 		StarfieldStar* star = &starfield_stars[i];
 
 		star->position += (star->speed + move_speed) * surface->pitch;
 
-		if (star->position < 177 * surface->pitch)
-		{
-			if (p[star->position] == 0)
-			{
-				p[star->position] = star->color;
-			}
-
-			// If star is bright enough, draw surrounding pixels
-			if (star->color - 4 >= STARFIELD_HUE)
-			{
-				if (p[star->position + 1] == 0)
-					p[star->position + 1] = star->color - 4;
-
-				if (star->position > 0 && p[star->position - 1] == 0)
-					p[star->position - 1] = star->color - 4;
-
-				if (p[star->position + surface->pitch] == 0)
-					p[star->position + surface->pitch] = star->color - 4;
-
-				if (star->position >= surface->pitch && p[star->position - surface->pitch] == 0)
-					p[star->position - surface->pitch] = star->color - 4;
-			}
-		}
+		// Each star is its own, so that the pictures between ticks move it.
+		interp_owner(INTERP_STAR, i);
+		draw_star(surface, star->position % surface->pitch, star->position / surface->pitch, star->color);
 	}
+	interp_owner(INTERP_NONE, 0);
 }

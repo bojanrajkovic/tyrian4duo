@@ -173,6 +173,9 @@ static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
 	case INTERP_OP_FILTER_SCREEN:
 		filter_screen(surface, drawing->a, drawing->b);
 		break;
+	case INTERP_OP_STAR:
+		draw_star(surface, x, y, drawing->a);
+		break;
 	case INTERP_OP_BG_ROW:
 		blit_background_row(surface, x, y, (Uint8 **)drawing->data);
 		break;
