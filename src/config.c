@@ -1120,8 +1120,9 @@ void JE_saveConfiguration(void)
 		memcpy(p, &tempSaveFile.highScoreDiff, sizeof(JE_byte)); p++;
 	}
 	
-	saveTemp[SIZEOF_SAVEGAMETEMP - 6] = editorLevel >> 8;
-	saveTemp[SIZEOF_SAVEGAMETEMP - 5] = editorLevel;
+	// Low byte first, as JE_loadSaveFile reads it.
+	saveTemp[SIZEOF_SAVEGAMETEMP - 6] = editorLevel;
+	saveTemp[SIZEOF_SAVEGAMETEMP - 5] = editorLevel >> 8;
 	
 	JE_encryptSaveTemp();
 	
