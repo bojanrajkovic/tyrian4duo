@@ -112,6 +112,7 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 
 	if (output_h > output_w)
 	{
+
 		// The size of a game pixel if the playfield alone fills the width.
 		const float pixel_w = safe.w / playfield_src.w;
 		const float pixel_h = pixel_w * picture->h * pieces[0].src.w / (picture->w * pieces[0].src.h);
@@ -172,14 +173,6 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 	}
 	else
 	{
-		// One side of a phone held sideways has the sensor housing or the
-		// status pill. Move the picture away from it, as far as the spare
-		// width allows.
-		if (right > left)
-			picture->x = SDL_max(0, SDL_min(picture->x, (int)(output_w - right * scale) - picture->w));
-		else if (left > right)
-			picture->x = SDL_min(output_w - picture->w, SDL_max(picture->x, (int)(left * scale)));
-
 		// A column at the left: the menu button at the top, the others
 		// stacked up from the bottom. It's centered in the bar beside the
 		// picture when the bar is wide enough, and otherwise sits at the
