@@ -34,13 +34,15 @@ void ios_touch_lead(float back, float *lead_x, float *lead_y);
 
 // Finds the app's iCloud Drive folder and brings the save file into agreement
 // with the copy there. Call it once, before the game first reads the save
-// file. Without iCloud it does nothing, and neither does ios_saves_sync.
+// file. Without iCloud, this function and ios_saves_sync leave the save file as
+// it is.
 void ios_saves_start(void);
 
-// Brings the save file and its copy in iCloud Drive into agreement: the one
-// that changed since they last agreed replaces the other. If the save file is
-// replaced, the game's save slots are read again. Call it after the game
-// writes the save file and when the app returns to the foreground.
+// Brings the save file and its copy in iCloud Drive into agreement. The file
+// that changed since they last agreed replaces the other. If the copy replaces
+// the save file, this function loads the game's save slots again. Call it
+// after the game writes the save file and when the app returns to the
+// foreground.
 void ios_saves_sync(void);
 
 // Translates a finger event into the mouse and keyboard events the engine

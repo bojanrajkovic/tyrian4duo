@@ -1,4 +1,4 @@
-// Checks savesync.c. Build and run on any machine:
+// Tests savesync.c. Build and run on any machine:
 //   cc -o /tmp/savesync_test ios/savesync.c ios/savesync_test.c && /tmp/savesync_test
 
 #include "savesync.h"
@@ -19,18 +19,18 @@ static SyncAction decide(const char *local, RemoteState state, const char *remot
 
 int main(void)
 {
-	// The first phone: nothing in iCloud Drive yet.
+	// The first phone finds nothing in iCloud Drive.
 	assert(decide("a", REMOTE_ABSENT, NULL, NULL) == SYNC_PUSH);
 	assert(decide(NULL, REMOTE_ABSENT, NULL, NULL) == SYNC_NOTHING);
 
 	// A new phone with no saves takes the file from iCloud Drive.
 	assert(decide(NULL, REMOTE_PRESENT, "a", NULL) == SYNC_PULL);
 
-	// In agreement.
+	// The files agree.
 	assert(decide("a", REMOTE_PRESENT, "a", "a") == SYNC_NOTHING);
 	assert(decide("a", REMOTE_PRESENT, "a", NULL) == SYNC_NOTHING);
 
-	// One side changed since they agreed.
+	// One file changed since they agreed.
 	assert(decide("b", REMOTE_PRESENT, "a", "a") == SYNC_PUSH);
 	assert(decide("a", REMOTE_PRESENT, "b", "a") == SYNC_PULL);
 
@@ -38,13 +38,13 @@ int main(void)
 	assert(decide("b", REMOTE_PRESENT, "c", "a") == SYNC_CONFLICT);
 	assert(decide("b", REMOTE_PRESENT, "c", NULL) == SYNC_CONFLICT);
 
-	// The remote file's contents haven't arrived: never replace it, whatever
-	// the local file holds.
+	// While the remote file's contents haven't arrived, both files stay as
+	// they are, whatever the local file contains.
 	assert(decide("b", REMOTE_NOT_DOWNLOADED, NULL, "a") == SYNC_NOTHING);
 	assert(decide("a", REMOTE_NOT_DOWNLOADED, NULL, NULL) == SYNC_NOTHING);
 	assert(decide(NULL, REMOTE_NOT_DOWNLOADED, NULL, NULL) == SYNC_NOTHING);
 
-	// The remote file was deleted: the local one goes back up.
+	// The remote file was deleted, so the local file replaces it.
 	assert(decide("a", REMOTE_ABSENT, NULL, "a") == SYNC_PUSH);
 
 	puts("ok");

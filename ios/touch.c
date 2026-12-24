@@ -276,8 +276,8 @@ static bool release_waiting;
 // A level checks its keys once a tick, so a button's key release also waits
 // until its press is SHORTEST_PRESS_MS old. At the slowest game speed a tick
 // is longer than that, so while ticks are taking the drag, the release also
-// waits for the next tick to take it. A tick takes the drag after it checks
-// the keys, and reads no events in between.
+// waits for the next tick to take it. A tick takes the drag right after it
+// checks the keys, before it reads events again.
 static Uint32 key_press_time[BUTTON_COUNT];
 static unsigned int key_press_take[BUTTON_COUNT];  // drag_takes at the press
 static bool key_release_waiting[BUTTON_COUNT];

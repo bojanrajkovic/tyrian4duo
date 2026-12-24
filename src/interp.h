@@ -88,9 +88,9 @@ void interp_end_tick(void);
 // Sets the owner of the drawings that follow.
 void interp_owner(InterpOwner owner, unsigned int index);
 
-// Between these two calls, drawings have no owner. After them, the owner's
-// drawings are counted from where they left off, so each still matches the
-// same drawing in the tick before.
+// Between these two calls, drawings have no owner. interp_owner_resume
+// continues the owner's count of drawings where interp_owner_pause stopped it,
+// so each later drawing still matches the same drawing in the tick before.
 void interp_owner_pause(void);
 void interp_owner_resume(void);
 

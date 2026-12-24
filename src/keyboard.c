@@ -111,7 +111,7 @@ static int save_on_background(void *userdata, SDL_Event *event)
 	if (event->type == SDL_APP_DIDENTERBACKGROUND)
 		JE_saveConfiguration();
 	else if (event->type == SDL_APP_DIDENTERFOREGROUND)
-		ios_saves_sync();  // another device may have saved since
+		ios_saves_sync();  // another device may have saved while this app was in the background
 	return 0;
 }
 #endif

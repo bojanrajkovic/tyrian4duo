@@ -714,7 +714,7 @@ static void mark_level_in_progress(bool in_progress)
 		fclose(marker);
 }
 
-// Removes the mark and says whether it was there.
+// Removes the mark. Returns true if it was there.
 static bool take_level_in_progress(void)
 {
 	return remove(level_marker_path()) == 0;
@@ -2316,10 +2316,10 @@ draw_player_shot_loop_end:
 				else
 					JE_dString(VGAScreen, 120, 60, miscText[21], FONT_SHAPES); // game over
 
-				// A tick reads its events several times, and each read
-				// forgets the last one's new presses. So a press of the mouse
-				// button also counts when the button was up on the last tick
-				// and is down on this one. A button that's still held from
+				// A tick reads its events several times, and each read clears
+				// the new presses that the read before it found. So the mouse
+				// button also counts as pressed when it was up on the last
+				// tick and is down on this one. A button that's still held from
 				// before the ship was lost has to be let go first.
 				static bool mouseWasDown;
 
@@ -3474,8 +3474,8 @@ bool titleScreen(void)
 		return true;
 	}
 
-	// The app was ended during a level: go back to where that level's
-	// LAST LEVEL save was made, as the game does after the ship is lost.
+	// iOS ended the app during a level. Load that level's LAST LEVEL save,
+	// as the game does after the ship is lost.
 	if (take_level_in_progress() && saveFiles[11 - 1].level > 0)
 	{
 		gameJustLoaded = true;

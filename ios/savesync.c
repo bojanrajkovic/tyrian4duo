@@ -6,7 +6,8 @@ SyncAction sync_decide(bool have_local, RemoteState remote, bool have_base,
 	switch (remote)
 	{
 	case REMOTE_NOT_DOWNLOADED:
-		// Its contents are unknown, so nothing may replace it yet.
+		// The remote file's contents are unknown, so both files stay as they
+		// are until the download finishes.
 		return SYNC_NOTHING;
 
 	case REMOTE_ABSENT:
@@ -26,7 +27,7 @@ SyncAction sync_decide(bool have_local, RemoteState remote, bool have_base,
 	if (have_base && remote_is_base)
 		return SYNC_PUSH;
 
-	// Both changed, or they never agreed: a phone that already had saves
-	// finds another phone's file in iCloud Drive.
+	// Both files changed, or they never agreed, as when a phone that already
+	// has saves finds another phone's file in iCloud Drive.
 	return SYNC_CONFLICT;
 }

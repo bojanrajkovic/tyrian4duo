@@ -298,8 +298,9 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 
 		if (led)
 		{
-			// Something new that's drawn with the ship, such as a sidekick
-			// on its first tick, goes where the ship goes.
+			// A drawing that's drawn with the ship but has no match, such as
+			// a sidekick on its first tick, is moved back as far as the ship
+			// was.
 			if (!moved_back)
 			{
 				exact_x -= ship_back_x;

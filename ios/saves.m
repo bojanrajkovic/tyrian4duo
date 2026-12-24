@@ -1,12 +1,13 @@
-// Keeps the save file in step with a copy in the app's iCloud Drive folder.
+// Syncs the save file with a copy in the app's iCloud Drive folder.
 //
-// The game reads and writes Documents/tyrian.sav, which holds every save slot
-// and the high scores. The copy is tyrian.sav in the app's folder in iCloud
-// Drive, which the Files app and a Mac show. The system carries that copy
-// between devices. savesync.c decides which file replaces the other.
+// The game reads and writes the local file, Documents/tyrian.sav, which
+// contains every save slot and the high scores. The remote file is a copy
+// named tyrian.sav in the app's iCloud Drive folder. The Files app and a Mac
+// show that folder, and iCloud syncs the remote file between devices.
+// savesync.c decides which file replaces the other.
 //
-// The settings files stay on the device: a volume or a button layout suits one
-// phone.
+// The settings files stay on the device, because a volume or a button layout
+// that's right for one phone can be wrong for another.
 
 #import <Foundation/Foundation.h>
 
@@ -27,12 +28,13 @@ static NSMetadataQuery *query;
 static NSDate *listed_at;
 
 // shortcut: a new install's first listing can be empty for a moment before the
-// server's listing arrives, and nothing reports which one a listing is. A
-// phone whose save file has never agreed with the remote one waits this long
-// after the first listing before it takes an empty folder at its word. Replace
-// this with a server check if a first sync ever uploads over another phone's
-// file; the system keeps the replaced file as a conflict version, and
-// keep_conflict_versions saves it.
+// server's listing arrives, and the query doesn't report whether a listing
+// came from the server. A phone whose local file has never agreed with the
+// remote file waits this long after the first listing before it treats an
+// empty listing as an empty folder. Replace this wait with a server check if a
+// first sync ever uploads over another phone's file. In that case the system
+// keeps the replaced file as a conflict version, and keep_conflict_versions
+// saves it as a file of its own.
 static const NSTimeInterval EMPTY_LISTING_GRACE = 10;
 
 static NSURL *local_url(void)
@@ -45,7 +47,8 @@ static NSURL *remote_url(void)
 	return [remote_folder URLByAppendingPathComponent:save_name];
 }
 
-// The contents the local and remote files had when they last agreed.
+// Returns the URL of the base file, which stores the contents that the local
+// and remote files had when they last agreed.
 static NSURL *base_url(void)
 {
 	NSURL *const folder = [NSFileManager.defaultManager URLForDirectory:NSApplicationSupportDirectory
@@ -56,7 +59,8 @@ static NSURL *base_url(void)
 	return [folder URLByAppendingPathComponent:@"tyrian.sav.synced"];
 }
 
-// Reads a file in the iCloud Drive folder. The system may be writing it.
+// Reads a file in the iCloud Drive folder through a file coordinator, because
+// the system may be writing the file at the same time.
 static NSData *read_remote(NSURL *url)
 {
 	__block NSData *data = nil;
@@ -83,9 +87,9 @@ static bool write_remote(NSURL *url, NSData *data)
 	return written;
 }
 
-// Saves a replaced save file in the iCloud Drive folder under a name that
-// carries a time, so that no save is lost when one file replaces another that
-// had changed too. Rename it to tyrian.sav to get its saves back.
+// Writes a replaced save file to the iCloud Drive folder under a name that
+// includes `date`. The player can rename that file to tyrian.sav to get its
+// saves back.
 static bool keep_copy(NSData *data, NSDate *date)
 {
 	NSDateFormatter *const formatter = [[NSDateFormatter alloc] init];
@@ -100,8 +104,9 @@ static bool keep_copy(NSData *data, NSDate *date)
 }
 
 // When two devices upload different files, the system picks one as the remote
-// file and holds the others as conflict versions. Keeps each of those as a
-// file of its own, then tells the system that the conflict is settled.
+// file and stores the others as conflict versions. This function saves each
+// conflict version as a file of its own and then marks the conflict as
+// resolved.
 static void keep_conflict_versions(void)
 {
 	NSURL *const url = remote_url();
@@ -136,13 +141,13 @@ static RemoteState remote_state(bool have_base)
 	}
 	else if (query.resultCount == 0)
 	{
-		// The folder's listing has no such file. See EMPTY_LISTING_GRACE.
+		// The query's listing is empty. See EMPTY_LISTING_GRACE.
 		const bool settled = listed_at != nil && (have_base || -listed_at.timeIntervalSinceNow >= EMPTY_LISTING_GRACE);
 		return settled ? REMOTE_ABSENT : REMOTE_NOT_DOWNLOADED;
 	}
 
-	// The file is listed, but its newest contents aren't here. The query
-	// reports when they are.
+	// The file is listed, but its newest contents aren't on this device yet.
+	// Start the download. The query reports when it finishes.
 	[NSFileManager.defaultManager startDownloadingUbiquitousItemAtURL:url error:NULL];
 	return REMOTE_NOT_DOWNLOADED;
 }
@@ -167,8 +172,9 @@ static bool sync_files(void)
 		return false;
 	}
 
-	// The game ends when it reads a save file of another size, such as one
-	// from the original Tyrian. Leave such a file alone.
+	// The game exits when it reads a save file whose size isn't
+	// TYRIAN_SAV_SIZE, such as a save file from the original Tyrian. Leave a
+	// remote file of any other size alone.
 	if (remote != nil && remote.length != TYRIAN_SAV_SIZE)
 	{
 		SDL_Log("saves: the file in iCloud Drive isn't a Tyrian 2000 save file (%lu bytes)", (unsigned long)remote.length);
@@ -201,8 +207,9 @@ static bool sync_files(void)
 		return false;
 
 	case SYNC_CONFLICT:
-		// Both files changed. The one in iCloud Drive stays, because other
-		// devices may already have it. This device's file goes beside it.
+		// Both files changed. The remote file stays, because other devices
+		// may already have it, and the local file is saved beside it under
+		// another name.
 		if (!keep_copy(local, [NSDate date]))
 			return false;
 		// fall through
@@ -213,7 +220,7 @@ static bool sync_files(void)
 			return false;
 		}
 		[remote writeToURL:base_url() atomically:YES];
-		SDL_Log("saves: took the save file from iCloud Drive");
+		SDL_Log("saves: copied the save file from iCloud Drive to this device");
 		return true;
 	}
 
@@ -226,9 +233,10 @@ void ios_saves_sync(void)
 		JE_loadSaveFile();
 }
 
-// Asks the system for the iCloud Drive folder. The system says to ask on
-// another thread, because the first answer can take a while. Without an
-// answer in time, the saves stay on this device until the next launch.
+// Gets the app's iCloud Drive folder from the system. Apple's documentation
+// says to make this call off the main thread, because the first call can take
+// a while. If the call takes longer than 3 seconds, this function returns nil,
+// and the saves stay on this device until the next launch.
 static NSURL *find_remote_folder(void)
 {
 	__block NSURL *container = nil;
@@ -257,22 +265,23 @@ void ios_saves_start(void)
 		return;
 	}
 
-	// The game hasn't loaded its saves yet, so it reads whatever this leaves
-	// in the local file.
+	// The game loads its saves after this call, so it reads the local file as
+	// this sync leaves it.
 	sync_files();
 
 	query = [[NSMetadataQuery alloc] init];
 	query.searchScopes = @[ NSMetadataQueryUbiquitousDocumentsScope ];
 	query.predicate = [NSPredicate predicateWithFormat:@"%K == %@", NSMetadataItemFSNameKey, save_name];
 
-	// The main thread's run loop delivers these while the game reads its events.
+	// The main thread's run loop delivers these notifications while the game
+	// reads its events.
 	NSNotificationCenter *const center = NSNotificationCenter.defaultCenter;
 	[center addObserverForName:NSMetadataQueryDidFinishGatheringNotification object:query queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
 		listed_at = [NSDate date];
 		ios_saves_sync();
 
-		// A phone that waits out EMPTY_LISTING_GRACE gets no other event to
-		// act on once the wait is over.
+		// Sync again when EMPTY_LISTING_GRACE is over, because the query sends
+		// a notification only when the folder changes.
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((EMPTY_LISTING_GRACE + 1) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
 			ios_saves_sync();
 		});

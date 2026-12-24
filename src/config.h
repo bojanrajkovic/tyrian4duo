@@ -106,8 +106,9 @@ typedef struct
 typedef JE_SaveFileType JE_SaveFilesType[SAVE_FILES_NUM]; /* [1..savefilesnum] */
 typedef JE_byte JE_SaveGameTemp[SAVE_FILES_SIZE + 4 + 100]; /* [1..sizeof(savefilestype) + 4 + 100] */
 
-// The size of tyrian.sav: the save slots, then Tyrian 2000's high scores for
-// 10 timed battles and 10 episodes, three scores each.
+// The size of tyrian.sav in bytes. The file contains the save slots, then
+// Tyrian 2000's high scores: three for each of 10 timed battles and 10
+// episodes.
 #define TYRIAN_SAV_SIZE (SIZEOF_SAVEGAMETEMP + 10 * 3 * 35 + 10 * 3 * 39)
 
 typedef struct
@@ -203,8 +204,8 @@ void JE_setNewGameSpeed(void);
 const char *get_user_directory(void);
 void JE_loadConfiguration(void);
 
-// Reads the save slots and high scores from tyrian.sav, or sets their
-// defaults when there's no such file. JE_loadConfiguration calls it.
+// Reads the save slots and high scores from tyrian.sav, or sets them to their
+// defaults when the file is missing.
 void JE_loadSaveFile(void);
 void JE_saveConfiguration(void);
 

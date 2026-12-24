@@ -9,7 +9,8 @@ targets:
   OpenTyrian2000:
     type: application
     platform: iOS
-    # A scheme in the project itself. Xcode's tools list only those.
+    # Generates a scheme in the project itself, because Xcode's tools list only
+    # schemes that are stored in the project.
     scheme: {}
     sources:
       - path: ../src
