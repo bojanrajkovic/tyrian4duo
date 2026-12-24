@@ -199,11 +199,7 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		if (touchButtonsRight)
 			stack_x = beside ? output_w - x - size : picture->x + picture->w * playfield_src.w / 320.f - gap - size;
 
-		// Over the picture, the stack ends above the cash readout in the
-		// playfield's bottom corner.
-		float bottom = safe.y + safe.h;
-		if (!beside)
-			bottom = SDL_min(bottom, picture->y + picture->h * 172 / 200.f);
+		const float bottom = safe.y + safe.h;
 
 		for (int i = 0; i < BUTTON_COUNT; ++i)
 		{

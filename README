@@ -42,6 +42,8 @@ The one-player modes are the only ones offered, and the Options menus have no
 joystick, keyboard, or mouse settings.
 On iPhone Duo the clock and status icons sit in a row along the top edge, over
 the picture.
+In a level the cash readout is at the top of the playfield, in the middle,
+which leaves the bottom corners to the touch buttons.
 ios/make-icon.py draws the app icon.
 
 == Touch Controls (iOS) ========================================================

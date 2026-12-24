@@ -52,6 +52,7 @@
 #include "shots.h"
 #include "sndmast.h"
 #include "sprite.h"
+#include "tyrian2.h"
 #include "varz.h"
 #include "vga256d.h"
 #include "video.h"
@@ -3104,10 +3105,21 @@ void JE_inGameDisplays(void)
 	{
 		snprintf(tempstr, sizeof(tempstr), "%lu", player[i].cash);
 
+#ifdef __IPHONEOS__
+		// The touch buttons go in the playfield's bottom corners, so the cash
+		// is shown at the top, in the middle of the playfield. The level
+		// timer and a boss's bar go there too, and the cash moves under them.
+		const bool bossBar = boss_bar[0].link_num != 0 || boss_bar[1].link_num != 0;
+		const int x = 156 - JE_textWidth(tempstr, TINY_FONT) / 2;
+		const int y = levelTimer ? 24 : bossBar ? 15 : 3;
+#else
+		const int x = 30 + 200 * i, y = 175;
+#endif
+
 		if (smoothies[6-1])
-			JE_textShade(VGAScreen, 30 + 200 * i, 175, tempstr, 8, 8, FULL_SHADE);
+			JE_textShade(VGAScreen, x, y, tempstr, 8, 8, FULL_SHADE);
 		else
-			JE_textShade(VGAScreen, 30 + 200 * i, 175, tempstr, 2, 4, FULL_SHADE);
+			JE_textShade(VGAScreen, x, y, tempstr, 2, 4, FULL_SHADE);
 	}
 
 	/*Special Weapon?*/
