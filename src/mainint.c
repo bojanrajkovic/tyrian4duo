@@ -1546,8 +1546,8 @@ JE_boolean JE_inGameSetup(void)
 		MENU_ITEM_EFFECTS_VOLUME,
 #ifndef __IPHONEOS__
 		MENU_ITEM_DETAIL_LEVEL,
-		MENU_ITEM_GAME_SPEED,
 #endif
+		MENU_ITEM_GAME_SPEED,
 		MENU_ITEM_RETURN_TO_GAME,
 		MENU_ITEM_QUIT,
 	};
@@ -1879,7 +1879,7 @@ JE_boolean JE_inGameSetup(void)
 			{
 				JE_playSampleNum(S_CURSOR);
 
-				gameSpeed = gameSpeed > 1 ? gameSpeed - 1 : 5;
+				gameSpeed = gameSpeed > 1 ? gameSpeed - 1 : FASTEST_GAME_SPEED;
 				JE_initProcessorType();
 				JE_setNewGameSpeed();
 				break;
@@ -1919,7 +1919,7 @@ JE_boolean JE_inGameSetup(void)
 			{
 				JE_playSampleNum(S_CURSOR);
 
-				gameSpeed = gameSpeed < 5 ? gameSpeed + 1 : 1;
+				gameSpeed = gameSpeed < FASTEST_GAME_SPEED ? gameSpeed + 1 : 1;
 				JE_initProcessorType();
 				JE_setNewGameSpeed();
 				break;

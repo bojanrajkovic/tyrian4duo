@@ -36,8 +36,8 @@ To run on a device, set DEVELOPMENT_TEAM in ios/project.yml to your own team
 and run xcodegen again.
 
 The iOS app has no Graphics menu and no software scalers: the renderer enlarges
-the picture to fit the window at 4:3. It always plays at Pentium detail and
-Normal speed, so the in-game menu doesn't offer either setting.
+the picture to fit the window at 4:3. It always plays at Pentium detail, so
+the in-game menu has no detail setting, and its game speeds stop at Normal.
 ios/make-icon.py draws the app icon.
 
 == Touch Controls (iOS) ========================================================

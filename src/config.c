@@ -517,11 +517,11 @@ void JE_initProcessorType(void)
 	   decent defaults here. */
 
 #ifdef __IPHONEOS__
-	// Every phone can draw the most detail, and the other speeds only made
-	// sense for matching the game to a slow or fast PC.
+	// Every phone can draw the most detail.
 	processorType = 4;
-	gameSpeed = 4;
 #endif
+	if (gameSpeed > FASTEST_GAME_SPEED)
+		gameSpeed = FASTEST_GAME_SPEED;
 
 	wild = false;
 	superWild = false;

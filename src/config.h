@@ -175,6 +175,14 @@ extern JE_byte versionNum;
 extern JE_byte fastPlay;
 extern JE_boolean pentiumMode;
 extern JE_byte gameSpeed;
+
+// The game speeds run from 1, the slowest, to 5. Normal is 4. The fastest is
+// too fast to play by touch, so a phone doesn't offer it.
+#ifdef __IPHONEOS__
+#define FASTEST_GAME_SPEED 4
+#else
+#define FASTEST_GAME_SPEED 5
+#endif
 extern JE_byte processorType;
 extern JE_SaveFilesType saveFiles;
 extern JE_SaveGameTemp saveTemp;
