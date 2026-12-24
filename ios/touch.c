@@ -58,8 +58,10 @@ static float pending_x, pending_y;
 // - `taken`: how far the tick moved the ship.
 // - `room_min`, `room_max`: how much farther the ship can go in each direction.
 // - `taken_at`: when the tick took the drag, in SDL_GetTicks milliseconds.
+// - `drag_takes`: how many ticks have taken the drag.
 static SDL_Point taken, room_min, room_max;
 static Uint32 taken_at;
+static unsigned int drag_takes;
 
 // A tick took the drag no longer ago than this while a level is running,
 // at any game speed.
@@ -271,9 +273,13 @@ enum { SHORTEST_PRESS_MS = 60 };
 static Uint32 press_time;
 static bool release_waiting;
 
-// A level reads its keys once a tick, so a button's key release also waits
-// until its press is SHORTEST_PRESS_MS old.
+// A level checks its keys once a tick, so a button's key release also waits
+// until its press is SHORTEST_PRESS_MS old. At the slowest game speed a tick
+// is longer than that, so while ticks are taking the drag, the release also
+// waits for the next tick to take it. A tick takes the drag after it checks
+// the keys, and reads no events in between.
 static Uint32 key_press_time[BUTTON_COUNT];
+static unsigned int key_press_take[BUTTON_COUNT];  // drag_takes at the press
 static bool key_release_waiting[BUTTON_COUNT];
 
 void ios_touch_poll(void)
@@ -288,7 +294,8 @@ void ios_touch_poll(void)
 
 	for (int i = 0; i < BUTTON_COUNT; ++i)
 	{
-		if (key_release_waiting[i] && now - key_press_time[i] >= SHORTEST_PRESS_MS)
+		const bool checked = drag_takes != key_press_take[i] || now - taken_at > TAKEN_RECENTLY_MS;
+		if (key_release_waiting[i] && now - key_press_time[i] >= SHORTEST_PRESS_MS && checked)
 		{
 			key_release_waiting[i] = false;
 			push_key(i, false);
@@ -339,6 +346,7 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 				}
 				push_key(i, true);
 				key_press_time[i] = SDL_GetTicks();
+				key_press_take[i] = drag_takes;
 				return;
 			}
 		}
@@ -467,6 +475,7 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 	room_min = (SDL_Point){ min_x - *dx, min_y - *dy };
 	room_max = (SDL_Point){ max_x - *dx, max_y - *dy };
 	taken_at = SDL_GetTicks();
+	++drag_takes;
 }
 
 void ios_touch_lead(float back, float *lead_x, float *lead_y)
