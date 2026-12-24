@@ -3472,8 +3472,11 @@ void JE_pauseGame(void)
 		push_joysticks_as_keyboard();
 		service_SDL_events(true);
 
-		if ((newkey && lastkey_scan != SDL_SCANCODE_LCTRL && lastkey_scan != SDL_SCANCODE_RCTRL && lastkey_scan != SDL_SCANCODE_LALT && lastkey_scan != SDL_SCANCODE_RALT) ||
-		    JE_mousePosition(&mouseX, &mouseY) > 0)
+		// The game pauses for as long as the window has lost focus. Ending
+		// the pause before then would only start it again on the next tick.
+		if (windowHasFocus &&
+		    ((newkey && lastkey_scan != SDL_SCANCODE_LCTRL && lastkey_scan != SDL_SCANCODE_RCTRL && lastkey_scan != SDL_SCANCODE_LALT && lastkey_scan != SDL_SCANCODE_RALT) ||
+		     JE_mousePosition(&mouseX, &mouseY) > 0))
 		{
 #ifdef WITH_NETWORK
 			if (isNetworkGame)
