@@ -2278,6 +2278,13 @@ draw_player_shot_loop_end:
 				else
 					JE_dString(VGAScreen, 120, 60, miscText[21], FONT_SHAPES); // game over
 
+				// A tick reads its events several times, and each read
+				// forgets the last one's new presses. So a press of the mouse
+				// button also counts when the button was up on the last tick
+				// and is down on this one. A button that's still held from
+				// before the ship was lost has to be let go first.
+				static bool mouseWasDown;
+
 				if (firstGameOver)
 				{
 					if (!play_demo)
@@ -2286,13 +2293,19 @@ draw_player_shot_loop_end:
 						set_volume(tyrMusicVolume, fxVolume);
 					}
 					firstGameOver = false;
+
+					mouseWasDown = true;
 				}
 
 				if (!play_demo)
 				{
 					push_joysticks_as_keyboard();
 					service_SDL_events(true);
-					if ((newkey || button[0] || button[1] || button[2]) || newmouse)
+
+					const bool mousePressed = mousedown && !mouseWasDown;
+					mouseWasDown = mousedown;
+
+					if ((newkey || button[0] || button[1] || button[2]) || newmouse || mousePressed)
 					{
 						reallyEndLevel = true;
 					}
