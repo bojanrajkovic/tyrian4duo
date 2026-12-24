@@ -100,6 +100,20 @@ void wait_noinput(JE_boolean keyboard, JE_boolean mouse, JE_boolean joystick)
 	}
 }
 
+#ifdef __IPHONEOS__
+// A phone can end the app at any time once it's in the background, without
+// telling it, and only gives it time to save while it reports the change. SDL
+// calls this during that report.
+static int save_on_background(void *userdata, SDL_Event *event)
+{
+	(void)userdata;
+
+	if (event->type == SDL_APP_DIDENTERBACKGROUND)
+		JE_saveConfiguration();
+	return 0;
+}
+#endif
+
 void init_keyboard(void)
 {
 	//SDL_EnableKeyRepeat(500, 60); TODO Find if SDL2 has an equivalent.
@@ -116,12 +130,20 @@ void init_keyboard(void)
 	// SDL starts with text input on, and then brings the screen keyboard up
 	// every time the window gains focus.
 	screenKeyboardShow(false);
+
+#ifdef __IPHONEOS__
+	SDL_AddEventWatch(save_on_background, NULL);
+#endif
 }
+
+#ifdef __IPHONEOS__
+static bool screen_keyboard_wanted;
+#endif
 
 void screenKeyboardShow(bool show)
 {
-	if (!SDL_HasScreenKeyboardSupport())
-		return;
+#ifdef __IPHONEOS__
+	screen_keyboard_wanted = show;
 
 	// With this hint on, SDL also brings the keyboard up by itself whenever
 	// the system reports one that the game didn't ask for, as it can when
@@ -132,6 +154,9 @@ void screenKeyboardShow(bool show)
 	else
 		SDL_StopTextInput();
 	SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
+#else
+	(void)show;
+#endif
 }
 
 void mouseSetRelative(bool enable)
@@ -201,6 +226,11 @@ void service_SDL_events(JE_boolean clear_new)
 					windowHasFocus = true;
 
 					mouseSetRelative(mouseRelativeEnabled);
+#ifdef __IPHONEOS__
+					// SDL can't show or hide the keyboard while the app is
+					// inactive, as it is under a system alert.
+					screenKeyboardShow(screen_keyboard_wanted);
+#endif
 					break;
 
 				case SDL_WINDOWEVENT_RESIZED:
@@ -315,12 +345,6 @@ void service_SDL_events(JE_boolean clear_new)
 				break;
 
 			case SDL_TEXTEDITING:
-				break;
-
-			case SDL_APP_DIDENTERBACKGROUND:
-				// A phone can end the app at any time from here on without
-				// telling it, so this is the last sure chance to save.
-				JE_saveConfiguration();
 				break;
 
 			case SDL_QUIT:

@@ -49,9 +49,8 @@ void init_keyboard(void);
 extern bool mouseRelativeEnabled;  // true while a level is being played
 void mouseSetRelative(bool enable);
 
-// Shows or hides the screen keyboard on a platform that has one. Typed text
-// arrives there only while the keyboard is shown; other platforms deliver it
-// all the time.
+// Shows or hides the screen keyboard on iOS, where typed text arrives only
+// while the keyboard is shown. Other platforms deliver typed text all the time.
 void screenKeyboardShow(bool show);
 JE_word JE_mousePosition(JE_word *mouseX, JE_word *mouseY);
 void mouseGetRelativePosition(Sint32 *out_x, Sint32 *out_y);
