@@ -172,6 +172,13 @@ void JE_itemScreen(void)
 
 	memcpy(menuChoices, menuChoicesDefault, sizeof(menuChoices));
 
+#ifdef __IPHONEOS__
+	// Touch has nothing to set up, so the options menu ends after the two
+	// volumes: Done takes the row of the first input device.
+	menuChoices[MENU_OPTIONS] = 6;
+	strcpy(menuInt[MENU_OPTIONS + 1][5], menuInt[MENU_OPTIONS + 1][8]);
+#endif
+
 	play_song(songBuy);
 
 	JE_loadPic(VGAScreen, 1, false);
@@ -2357,6 +2364,10 @@ void JE_drawMainMenuHelpText(void)
 	JE_byte temp;
 
 	temp = curSel[curMenu] - 2;
+#ifdef __IPHONEOS__
+	if (curMenu == MENU_OPTIONS && temp == 4)
+		temp = 7;  // Done has the first input device's row.
+#endif
 	if (curMenu == MENU_JOYSTICK_CONFIG) // joystick settings menu help
 	{
 		const int help[16] = { 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 24, 11 };
@@ -2765,6 +2776,11 @@ void JE_menuFunction(JE_byte select)
 			performSave = true;
 			quikSave = false;
 			break;
+#ifdef __IPHONEOS__
+		case 6:
+			curMenu = MENU_FULL_GAME;
+			break;
+#else
 		case 6:
 			curMenu = MENU_JOYSTICK_CONFIG;
 			break;
@@ -2777,6 +2793,7 @@ void JE_menuFunction(JE_byte select)
 		case 9:
 			curMenu = MENU_FULL_GAME;
 			break;
+#endif
 		}
 		break;
 
