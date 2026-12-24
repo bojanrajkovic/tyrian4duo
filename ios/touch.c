@@ -78,7 +78,7 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 	int piece_count = 1;
 
 	float top, left, bottom, right, keyboard;
-	const float scale = ios_fit_window(main_window, &top, &left, &bottom, &right, &keyboard);
+	const float scale = ios_window_edges(main_window, &top, &left, &bottom, &right, &keyboard);
 	const SDL_FRect safe = { left * scale, top * scale, output_w - (left + right) * scale, output_h - (top + bottom) * scale };
 
 	// What the layout depends on changes rarely: a rotation, a fold, the

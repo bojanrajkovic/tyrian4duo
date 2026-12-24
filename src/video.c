@@ -470,6 +470,10 @@ static void scale_and_flip(SDL_Surface *src_surface)
 	assert(scaler_function != NULL);
 	scaler_function(src_surface, main_window_texture);
 
+#ifdef __IPHONEOS__
+	ios_fit_view(main_window);
+#endif
+
 	// Decide where the picture goes, and save that for the mouse functions.
 	pieces[0].src = (SDL_Rect){ 0, 0, src_surface->w, src_surface->h };
 	calc_dst_render_rect(src_surface, &pieces[0].dst);
