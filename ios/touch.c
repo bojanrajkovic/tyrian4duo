@@ -1,0 +1,216 @@
+// Touch controls.
+//
+// The engine already plays with a mouse: relative motion moves the ship, the
+// left button fires, and menus follow the pointer. So a finger that lands
+// outside the on-screen buttons becomes that mouse. Dragging it moves the ship
+// by the same distance, and the weapons fire while it's down. A finger on a
+// button holds the key the button stands for.
+//
+// SDL can turn touches into mouse events itself, but it only follows the first
+// finger and it reports the gap between two touches as motion, which would
+// throw the ship across the screen. ios_init_window turns that off.
+
+#include "ios.h"
+
+#include "config.h"
+#include "video.h"
+
+enum
+{
+	BUTTON_MENU,
+	BUTTON_REAR_MODE,
+	BUTTON_RIGHT_SIDEKICK,
+	BUTTON_LEFT_SIDEKICK,
+	BUTTON_COUNT,
+};
+
+static bool button_held[BUTTON_COUNT];
+static SDL_FingerID button_finger[BUTTON_COUNT];
+
+static bool dragging;
+static SDL_FingerID drag_finger;
+static float drag_x, drag_y;  // last position, in renderer pixels
+
+static SDL_Scancode button_scancode(int button)
+{
+	switch (button)
+	{
+	case BUTTON_REAR_MODE:      return keySettings[KEY_SETTING_CHANGE_FIRE];
+	case BUTTON_LEFT_SIDEKICK:  return keySettings[KEY_SETTING_LEFT_SIDEKICK];
+	case BUTTON_RIGHT_SIDEKICK: return keySettings[KEY_SETTING_RIGHT_SIDEKICK];
+	default:                    return SDL_SCANCODE_ESCAPE;
+	}
+}
+
+// Buttons sit in a column on the left edge: the menu button at the top, the
+// other three stacked up from the bottom.
+static SDL_FRect button_rect(int button, int output_w, int output_h)
+{
+	(void)output_w;
+
+	const float size = output_h / 7.0f;
+	const float gap = size / 4;
+
+	SDL_FRect rect = { gap, gap, size, size };
+	if (button != BUTTON_MENU)
+		rect.y = output_h - (BUTTON_COUNT - button) * (size + gap);
+	return rect;
+}
+
+static void push_key(int button, bool down)
+{
+	SDL_Event ev = { .type = down ? SDL_KEYDOWN : SDL_KEYUP };
+	ev.key.state = down ? SDL_PRESSED : SDL_RELEASED;
+	ev.key.keysym.scancode = button_scancode(button);
+	SDL_PushEvent(&ev);
+}
+
+static void push_mouse_motion(float x, float y)
+{
+	SDL_Event ev = { .type = SDL_MOUSEMOTION };
+	ev.motion.x = (Sint32)x;
+	ev.motion.y = (Sint32)y;
+	// Whole pixels crossed since the last event, so that fractions of a
+	// pixel add up over a slow drag instead of being dropped.
+	ev.motion.xrel = (Sint32)x - (Sint32)drag_x;
+	ev.motion.yrel = (Sint32)y - (Sint32)drag_y;
+	SDL_PushEvent(&ev);
+
+	drag_x = x;
+	drag_y = y;
+}
+
+static void push_mouse_button(bool down)
+{
+	SDL_Event ev = { .type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP };
+	ev.button.button = SDL_BUTTON_LEFT;
+	ev.button.state = down ? SDL_PRESSED : SDL_RELEASED;
+	ev.button.x = (Sint32)drag_x;
+	ev.button.y = (Sint32)drag_y;
+	SDL_PushEvent(&ev);
+}
+
+void ios_touch_event(const SDL_TouchFingerEvent *finger)
+{
+	int output_w, output_h;
+	if (SDL_GetRendererOutputSize(SDL_GetRenderer(main_window), &output_w, &output_h) != 0)
+		return;
+
+	// SDL reports finger positions as fractions of the window.
+	const float x = finger->x * output_w;
+	const float y = finger->y * output_h;
+
+	switch (finger->type)
+	{
+	case SDL_FINGERDOWN:
+		for (int i = 0; i < BUTTON_COUNT; ++i)
+		{
+			const SDL_FRect rect = button_rect(i, output_w, output_h);
+			const float reach = rect.w / 8;  // fingers are less exact than the outline
+
+			if (!button_held[i] &&
+			    x >= rect.x - reach && x < rect.x + rect.w + reach &&
+			    y >= rect.y - reach && y < rect.y + rect.h + reach)
+			{
+				button_held[i] = true;
+				button_finger[i] = finger->fingerId;
+				push_key(i, true);
+				return;
+			}
+		}
+
+		if (!dragging)
+		{
+			dragging = true;
+			drag_finger = finger->fingerId;
+
+			// Move the pointer here without reporting motion, then press.
+			drag_x = x;
+			drag_y = y;
+			push_mouse_motion(x, y);
+			push_mouse_button(true);
+		}
+		break;
+
+	case SDL_FINGERMOTION:
+		if (dragging && finger->fingerId == drag_finger)
+			push_mouse_motion(x, y);
+		break;
+
+	case SDL_FINGERUP:
+		for (int i = 0; i < BUTTON_COUNT; ++i)
+		{
+			if (button_held[i] && finger->fingerId == button_finger[i])
+			{
+				button_held[i] = false;
+				push_key(i, false);
+				return;
+			}
+		}
+
+		if (dragging && finger->fingerId == drag_finger)
+		{
+			dragging = false;
+			push_mouse_button(false);
+		}
+		break;
+	}
+}
+
+static void fill_triangle(SDL_Renderer *renderer, SDL_Color color,
+                          float x1, float y1, float x2, float y2, float x3, float y3)
+{
+	const SDL_Vertex vertices[3] =
+	{
+		{ { x1, y1 }, color, { 0, 0 } },
+		{ { x2, y2 }, color, { 0, 0 } },
+		{ { x3, y3 }, color, { 0, 0 } },
+	};
+	SDL_RenderGeometry(renderer, NULL, vertices, 3, NULL, 0);
+}
+
+void ios_touch_draw(SDL_Renderer *renderer)
+{
+	int output_w, output_h;
+	if (SDL_GetRendererOutputSize(renderer, &output_w, &output_h) != 0)
+		return;
+
+	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+
+	for (int i = 0; i < BUTTON_COUNT; ++i)
+	{
+		const SDL_FRect rect = button_rect(i, output_w, output_h);
+		const SDL_Color ink = { 255, 255, 255, button_held[i] ? 200 : 90 };
+
+		SDL_SetRenderDrawColor(renderer, 255, 255, 255, button_held[i] ? 70 : 25);
+		SDL_RenderFillRectF(renderer, &rect);
+		SDL_SetRenderDrawColor(renderer, ink.r, ink.g, ink.b, ink.a);
+		SDL_RenderDrawRectF(renderer, &rect);
+
+		// The icon is drawn on a 12x12 grid inside the button.
+		const float u = rect.w / 12, left = rect.x, top = rect.y;
+
+		switch (i)
+		{
+		case BUTTON_MENU:  // three bars
+			for (int bar = 0; bar < 3; ++bar)
+			{
+				const SDL_FRect line = { left + 3 * u, top + (3.5f + 2 * bar) * u, 6 * u, u };
+				SDL_RenderFillRectF(renderer, &line);
+			}
+			break;
+		case BUTTON_REAR_MODE:  // arrows pointing up and down
+			fill_triangle(renderer, ink, left + 6 * u, top + 2 * u, left + 3 * u, top + 5 * u, left + 9 * u, top + 5 * u);
+			fill_triangle(renderer, ink, left + 6 * u, top + 10 * u, left + 3 * u, top + 7 * u, left + 9 * u, top + 7 * u);
+			break;
+		case BUTTON_LEFT_SIDEKICK:  // arrow pointing left
+			fill_triangle(renderer, ink, left + 3 * u, top + 6 * u, left + 8 * u, top + 3 * u, left + 8 * u, top + 9 * u);
+			break;
+		case BUTTON_RIGHT_SIDEKICK:  // arrow pointing right
+			fill_triangle(renderer, ink, left + 9 * u, top + 6 * u, left + 4 * u, top + 3 * u, left + 4 * u, top + 9 * u);
+			break;
+		}
+	}
+
+	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+}

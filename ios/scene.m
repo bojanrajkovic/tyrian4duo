@@ -7,7 +7,8 @@
 
 #import <UIKit/UIKit.h>
 
-#include "SDL.h"
+#include "ios.h"
+
 #include "SDL_syswm.h"
 
 static UIWindowScene *connectedScene;
@@ -31,14 +32,19 @@ static UIWindowScene *connectedScene;
 
 @end
 
-// Call after SDL_CreateWindow and before the window is shown.
-void ios_attach_window(SDL_Window *window)
+void ios_init_window(SDL_Window *window)
 {
+	// touch.c turns touches into mouse events itself.
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+	// Otherwise tilting the phone steers the ship, because SDL offers the
+	// accelerometer as a joystick.
+	SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
+
 	SDL_SysWMinfo info;
 	SDL_VERSION(&info.version);
 	if (!SDL_GetWindowWMInfo(window, &info))
 	{
-		SDL_Log("ios_attach_window: %s", SDL_GetError());
+		SDL_Log("ios_init_window: %s", SDL_GetError());
 		return;
 	}
 

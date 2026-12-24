@@ -12,6 +12,7 @@ targets:
     sources:
       - path: ../src
       - path: scene.m
+      - path: touch.c
       - path: ../data
         type: folder
         buildPhase: resources
@@ -33,7 +34,10 @@ targets:
       - sdk: UIKit.framework
     settings:
       base:
-        HEADER_SEARCH_PATHS: $(SRCROOT)/SDL/include
+        HEADER_SEARCH_PATHS:
+          - $(SRCROOT)/SDL/include
+          - $(SRCROOT)
+          - $(SRCROOT)/../src
         GCC_C_LANGUAGE_STANDARD: c99
         GCC_PREPROCESSOR_DEFINITIONS:
           - $(inherited)

@@ -23,6 +23,10 @@
 #include "palette.h"
 #include "video_scale.h"
 
+#ifdef __IPHONEOS__
+#include "ios.h"
+#endif
+
 #include <assert.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -37,7 +41,12 @@ const char *const scaling_mode_names[ScalingMode_MAX] = {
 };
 
 int fullscreen_display;
+#ifdef __IPHONEOS__
+// Fill the screen at the aspect ratio of the monitors the game was drawn for.
+ScalingMode scaling_mode = SCALE_ASPECT_4_3;
+#else
 ScalingMode scaling_mode = SCALE_INTEGER;
+#endif
 static SDL_Rect last_output_rect = { 0, 0, vga_width, vga_height };
 
 SDL_Surface *VGAScreen, *VGAScreenSeg;
@@ -90,7 +99,12 @@ void init_video(void)
 	// scaler and find the true window size
 	main_window = SDL_CreateWindow(opentyrian_str,
 		SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-		vga_width, vga_height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN);
+		vga_width, vga_height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN
+#ifdef __IPHONEOS__
+		// Render at the screen's pixel size, not its smaller point size.
+		| SDL_WINDOW_ALLOW_HIGHDPI
+#endif
+		);
 
 	if (main_window == NULL)
 	{
@@ -99,8 +113,7 @@ void init_video(void)
 	}
 
 #ifdef __IPHONEOS__
-	extern void ios_attach_window(SDL_Window *window);  // ios/scene.m
-	ios_attach_window(main_window);
+	ios_init_window(main_window);
 #endif
 
 	reinit_fullscreen(fullscreen_display);
@@ -326,8 +339,9 @@ static void calc_dst_render_rect(SDL_Surface *const src_surface, SDL_Rect *const
 	// Decides how the logical output texture (after software scaling applied) will fit
 	// in the window.
 
+	// The renderer's size is the window's size unless the window is high-DPI.
 	int win_w, win_h;
-	SDL_GetWindowSize(main_window, &win_w, &win_h);
+	SDL_GetRendererOutputSize(main_window_renderer, &win_w, &win_h);
 
 	int maxh_width, maxw_height;
 
@@ -399,6 +413,9 @@ static void scale_and_flip(SDL_Surface *src_surface)
 	SDL_SetRenderDrawColor(main_window_renderer, 0, 0, 0, 255);
 	SDL_RenderClear(main_window_renderer);
 	SDL_RenderCopy(main_window_renderer, main_window_texture, NULL, &dst_rect);
+#ifdef __IPHONEOS__
+	ios_touch_draw(main_window_renderer);
+#endif
 	SDL_RenderPresent(main_window_renderer);
 
 	// Save output rect to be used by mouse functions
@@ -420,8 +437,8 @@ void mapWindowPointToScreen(Sint32 *const inout_x, Sint32 *const inout_y)
 }
 
 /** Scales a distance in window coordinates to game screen coordinates. */
-void scaleWindowDistanceToScreen(Sint32 *const inout_x, Sint32 *const inout_y)
+void scaleWindowDistanceToScreen(float *const inout_x, float *const inout_y)
 {
-	*inout_x = (2 * *inout_x + 1) * VGAScreen->w / (2 * last_output_rect.w);
-	*inout_y = (2 * *inout_y + 1) * VGAScreen->h / (2 * last_output_rect.h);
+	*inout_x = *inout_x * VGAScreen->w / last_output_rect.w;
+	*inout_y = *inout_y * VGAScreen->h / last_output_rect.h;
 }

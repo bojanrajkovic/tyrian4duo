@@ -28,6 +28,10 @@
 
 #include "SDL.h"
 
+#ifdef __IPHONEOS__
+#include "ios.h"
+#endif
+
 #include <stdio.h>
 
 JE_boolean ESCPressed;
@@ -52,6 +56,10 @@ static bool mouseRelativeEnabled;
 // Relative mouse position in window coordinates.
 static Sint32 mouseWindowXRelative;
 static Sint32 mouseWindowYRelative;
+
+// The fraction of a screen pixel left over from the last relative position.
+static float mouseXRemainder;
+static float mouseYRemainder;
 
 void flush_events_buffer(void)
 {
@@ -114,6 +122,8 @@ void mouseSetRelative(bool enable)
 
 	mouseWindowXRelative = 0;
 	mouseWindowYRelative = 0;
+	mouseXRemainder = 0;
+	mouseYRemainder = 0;
 }
 
 JE_word JE_mousePosition(JE_word *mouseX, JE_word *mouseY)
@@ -128,9 +138,16 @@ void mouseGetRelativePosition(Sint32 *const out_x, Sint32 *const out_y)
 {
 	service_SDL_events(false);
 
-	scaleWindowDistanceToScreen(&mouseWindowXRelative, &mouseWindowYRelative);
-	*out_x = mouseWindowXRelative;
-	*out_y = mouseWindowYRelative;
+	// Report whole screen pixels and carry the fraction over. Dropping it
+	// makes slow motion, such as a finger drag, fall behind the pointer.
+	float x = mouseWindowXRelative, y = mouseWindowYRelative;
+	scaleWindowDistanceToScreen(&x, &y);
+	x += mouseXRemainder;
+	y += mouseYRemainder;
+	*out_x = (Sint32)x;
+	*out_y = (Sint32)y;
+	mouseXRemainder = x - *out_x;
+	mouseYRemainder = y - *out_y;
 
 	mouseWindowXRelative = 0;
 	mouseWindowYRelative = 0;
@@ -263,6 +280,14 @@ void service_SDL_events(JE_boolean clear_new)
 						break;
 				}
 				break;
+
+#ifdef __IPHONEOS__
+			case SDL_FINGERDOWN:
+			case SDL_FINGERMOTION:
+			case SDL_FINGERUP:
+				ios_touch_event(&ev.tfinger);
+				break;
+#endif
 
 			case SDL_TEXTINPUT:
 				SDL_strlcpy(last_text, ev.text.text, COUNTOF(last_text));
