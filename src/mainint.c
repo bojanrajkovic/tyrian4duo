@@ -2082,10 +2082,6 @@ void JE_highScoreCheck(void)
 		// did you get a high score?
 		if (slot < 3)
 		{
-			// shift down old scores
-			for (int i = 2; i > slot; --i)
-				memcpy(&t2kHighScores[table][i], &t2kHighScores[table][i - 1], sizeof(T2KHighScoreType));
-
 			wait_noinput(false, true, false);
 
 			JE_clr256(VGAScreen);
@@ -2233,6 +2229,10 @@ void JE_highScoreCheck(void)
 				// Timed Battle mode doesn't allow cancelling, so we ignore it
 				if (!cancel || timedBattleMode)
 				{
+					// shift down old scores
+					for (int i = 2; i > slot; --i)
+						memcpy(&t2kHighScores[table][i], &t2kHighScores[table][i - 1], sizeof(T2KHighScoreType));
+
 					t2kHighScores[table][slot].score = temp_score;
 					strcpy(t2kHighScores[table][slot].playerName, stemp);
 					t2kHighScores[table][slot].difficulty = difficultyLevel;
