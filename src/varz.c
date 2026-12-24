@@ -754,9 +754,10 @@ void JE_doSpecialShot(JE_byte playerNum, uint *armor, uint *shield)
 	{  /*Main Begin*/
 
 #ifdef __IPHONEOS__
-		// The special weapon fires on a new press of the fire button, and by
-		// touch that means lifting the finger that steers. So the mode button
-		// fires it too, when it has no mode to change.
+		// The special weapon fires on a new press of the fire button. By
+		// touch, a new press means lifting the finger that steers, so the
+		// mode button also fires the special weapon when the rear weapon has
+		// only one mode.
 		const bool modeButton = button[4-1] && modeButtonFiresSpecial();
 #else
 		const bool modeButton = false;

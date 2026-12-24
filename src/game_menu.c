@@ -158,9 +158,10 @@ void JE_itemScreen(void)
 {
 	bool quit = false;
 
-	// A click on a menu row or a power arrow acts when the button goes down,
-	// and the menu is drawn again at once. While this is set the button is
-	// still down from that click, which mustn't act a second time.
+	// The shop acts on a click on a menu row or a power arrow when the button
+	// goes down, and draws the menu again at once. `clickHeld` is true while
+	// the button is still down from that click, so that the shop doesn't act
+	// on the click twice.
 	bool clickHeld = false;
 
 	if (shopSpriteSheet.data == NULL)
@@ -173,8 +174,8 @@ void JE_itemScreen(void)
 	memcpy(menuChoices, menuChoicesDefault, sizeof(menuChoices));
 
 #ifdef __IPHONEOS__
-	// Touch has nothing to set up, so the options menu ends after the two
-	// volumes: Done takes the row of the first input device.
+	// The input-device rows don't apply to touch, so the options menu ends
+	// after the two volume rows. Done replaces the first input-device row.
 	menuChoices[MENU_OPTIONS] = 6;
 	strcpy(menuInt[MENU_OPTIONS + 1][5], menuInt[MENU_OPTIONS + 1][8]);
 #endif
@@ -2366,7 +2367,7 @@ void JE_drawMainMenuHelpText(void)
 	temp = curSel[curMenu] - 2;
 #ifdef __IPHONEOS__
 	if (curMenu == MENU_OPTIONS && temp == 4)
-		temp = 7;  // Done has the first input device's row.
+		temp = 7;  // Done is in the first input-device row, so show Done's help text.
 #endif
 	if (curMenu == MENU_JOYSTICK_CONFIG) // joystick settings menu help
 	{

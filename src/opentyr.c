@@ -148,7 +148,7 @@ void setupMenu(void)
 				{ MENU_ITEM_SOUND, "Sound...", "Change the sound settings." },
 				{ MENU_ITEM_JUKEBOX, "Jukebox", "Listen to the music of Tyrian." },
 #ifdef __IPHONEOS__
-				{ MENU_ITEM_TOUCH_BUTTONS, "Buttons:", "Put a level's buttons at the left or the right." },
+				{ MENU_ITEM_TOUCH_BUTTONS, "Buttons:", "Put the in-level buttons on the left or the right." },
 #endif
 				// { MENU_ITEM_DESTRUCT, "Destruct", "Play a bonus mini-game." },
 				{ MENU_ITEM_DONE, "Done", "Return to the main menu." },

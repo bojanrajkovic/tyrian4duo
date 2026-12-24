@@ -95,9 +95,10 @@ void interp_fraction(float fraction);
 
 // Moves the first player's drawings in the pictures between ticks. A tick
 // moved the ship `moved` pixels for an input, and the input has since gone
-// `ahead` pixels farther. The pictures then show that move at once and add
-// what's ahead, where otherwise the ship would cross from its last position
-// to this one over the length of a tick.
+// `ahead` pixels farther. Without this call, the pictures between
+// ticks move the ship from its last position to the new position over the
+// length of a tick. With it, they draw the ship at the new position at once,
+// `ahead` pixels farther on.
 void interp_lead(float ahead_x, float ahead_y, float moved_x, float moved_y);
 
 // Records the pixels that changed without a recorded drawing since the last

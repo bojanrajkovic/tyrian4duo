@@ -7,15 +7,17 @@
 #include <math.h>
 #include <stdio.h>
 
-// The lengths of the game's ticks at the Normal speed. The Slow speed
-// alternates between the two.
+// `tick` is the length of a game tick at the Normal speed. The Slow speed
+// alternates between `tick` and `long_tick`.
 static const double tick = 0.02875, long_tick = 0.043125;
 
-// A finger that moves 400 points a second across the screen, sensed once a
-// refresh, read by ticks that start on a refresh as the game's do. The ticks'
-// lengths alternate between `tick` and `other_tick`. Every third position
-// reaches the app a refresh late. Returns the largest difference between two
-// ticks in how far they moved the ship beyond what their length calls for.
+// Simulates a finger that moves 400 points a second across the screen. The
+// screen senses it once a refresh, and ticks that start on a refresh, as the
+// game's do, read it. The ticks' lengths alternate between `tick` and
+// `other_tick`. Every third position reaches the app a refresh late. For each
+// tick, it takes how far the tick moved the ship and subtracts how far the
+// finger travels in a tick of that length. Returns the largest result minus
+// the smallest.
 static double unevenness(bool newest_sample_only, double refresh, double other_tick)
 {
 	static long long finger = 0x1000;
@@ -54,8 +56,8 @@ static double unevenness(bool newest_sample_only, double refresh, double other_t
 		assert(finger_position(finger, read_at, &x, &y));
 		assert(newest_sample_only || finger_short_reads == short_before);
 
-		// The schedule settles once a tick has started as little late as
-		// any will.
+		// The schedule settles once a tick has started with the smallest
+		// delay that any tick will have.
 		if (++ticks > 40)
 		{
 			const double moved = x - last_x - speed * length;
@@ -111,8 +113,9 @@ int main(void)
 	printf("ship movement per tick varies by %.2f points reading the newest sample, %.4f on the schedule\n", before, after);
 	assert(before > 3 && after < 0.05);
 
-	// The schedule holds at the Slow speed on a 60 Hz display, where a tick
-	// starts up to 17 ms late and every other tick is half as long again.
+	// At the Slow speed, every other tick is 1.5 times as long, and on a
+	// 60 Hz display a tick starts up to 17 ms late. The schedule doesn't
+	// start over in either case, so the ship still moves evenly.
 	assert(unevenness(false, 1.0 / 60, long_tick) < 0.05);
 	assert(unevenness(false, 1.0 / 120, long_tick) < 0.05);
 

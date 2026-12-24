@@ -347,8 +347,9 @@ void JE_drawArmor(void);
 
 JE_word JE_portConfigs(void);
 
-// Whether the button that changes the rear weapon's mode fires the special
-// weapon instead, as it does on iOS when the rear weapon has no second mode.
+// Returns true when the ship has a special weapon and the mode button has no
+// other use: the rear weapon has only one mode, and the ship isn't a super
+// arcade ship. On iOS, the mode button then fires the special weapon.
 bool modeButtonFiresSpecial(void);
 
 /*SuperPixels*/

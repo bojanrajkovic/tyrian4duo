@@ -40,11 +40,11 @@ static CGRect keyboardFrame;
 
 @end
 
-// SDL asks the application which way up the interface is, and UIKit answers
-// that only for an app without scenes. Taking the interface for upright, SDL
-// gives its view an upright screen's shape each time the app becomes active.
-// Info.plist names this class as the application's, so SDL gets the scene's
-// answer.
+// SDL reads the interface's orientation from UIApplication's
+// statusBarOrientation, and UIKit reports it only for an app without scenes.
+// SDL then assumes portrait and gives its view a portrait shape each time the
+// app becomes active. This subclass returns the scene's orientation, and
+// Info.plist sets it as the app's principal class.
 @interface TyrianApplication : UIApplication
 @end
 
@@ -58,9 +58,10 @@ static CGRect keyboardFrame;
 @end
 
 // iPhone Duo stacks the clock and status icons in a bar down one side of the
-// screen, where they cover a corner of the picture. Without that bar they sit
-// in a row along the top edge. SDL's view controller is the window's root, so
-// the system asks it.
+// screen, where they cover a corner of the picture. With the bar disabled, the
+// system puts them in a row along the top edge. The system reads the setting
+// from the window's root view controller, which is SDL's, so this category
+// adds the method to SDL's class.
 @interface SDL_uikitviewcontroller : UIViewController
 @end
 

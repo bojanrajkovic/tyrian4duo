@@ -56,8 +56,9 @@ bool gameplaySelect(void)
 	bool restart = true;
 
 #ifdef __IPHONEOS__
-	// A phone has no controls for a second player, and the app is built
-	// without network play. Those modes are the last in the list.
+	// The iOS app has controls for one player and is built without network
+	// play, so the list ends before the two-player and network modes, which
+	// are its last items.
 	const size_t menuItemsCount = MENU_ITEM_2_PLAYER_ARCADE;
 #else
 	const size_t menuItemsCount = COUNTOF(gameplay_name) - 1;

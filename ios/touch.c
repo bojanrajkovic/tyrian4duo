@@ -187,14 +187,15 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		// stacked up from the bottom. It's centered in the bar beside the
 		// picture when the bar is wide enough, and otherwise sits at the
 		// picture's left edge, where it covers the least of the playfield.
-		// Like the picture, it ignores the safe area at the top and sides:
-		// the status bar's clock and icons are at the other end of the top
-		// edge on a phone.
+		// Like the picture, the column ignores the safe area at the top and
+		// sides. On a phone, the status bar's clock and icons are at the
+		// right end of the top edge, away from the menu button.
 		const bool beside = picture->x >= size + 2 * gap;
 		const float x = beside ? (picture->x - size) / 2 : picture->x + gap;
 
-		// The stack can go at the right instead: in the bar there, or at the
-		// playfield's right edge, which is where the status panel begins.
+		// With touchButtonsRight set, the stack goes at the right: in the bar
+		// there, or at the playfield's right edge, where the status panel
+		// begins.
 		float stack_x = x;
 		if (touchButtonsRight)
 			stack_x = beside ? output_w - x - size : picture->x + picture->w * playfield_src.w / 320.f - gap - size;
@@ -250,10 +251,10 @@ static void push_mouse_button(bool down)
 	SDL_PushEvent(&ev);
 }
 
-// A quick tap's press and release can reach the game together, and most of
-// its menus only look at whether the button is down each time round. So a
-// release waits until its press is this old, which is longer than any menu
-// goes between two looks.
+// A quick tap's press and release can reach the game in the same read of its
+// events. Most menus check only whether the button is down on each pass of
+// their loop, so they would miss that tap. So a release waits until its press
+// is this old, which is longer than any menu takes between two checks.
 enum { SHORTEST_PRESS_MS = 60 };
 static Uint32 press_time;
 static bool release_waiting;
@@ -365,15 +366,17 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 	}
 }
 
-// What the latest tick's read of the drag left for the pictures shown until
-// the next one: how far it moved the ship, how much farther the ship can go in
-// each direction, and when it was, in SDL's milliseconds.
+// ios_touch_take_drag saves these on each tick for the pictures shown until
+// the next tick:
+// - `taken`: how far the tick moved the ship.
+// - `room_min`, `room_max`: how much farther the ship can go in each direction.
+// - `taken_at`: when the tick took the drag, in SDL_GetTicks milliseconds.
 static SDL_Point taken, room_min, room_max;
 static Uint32 taken_at;
 
-// The farthest the ship is drawn from where the game has it, in game pixels.
-// The game's ship catches up at MAX_DRAG a tick, and its shots and hits are
-// worked out from there.
+// The farthest the ship is drawn from the game's position for it, in game
+// pixels. The game's position catches up by at most MAX_DRAG a tick, and the
+// game works out shots and hits from that position.
 enum { MAX_LEAD = 2 * MAX_DRAG };
 
 static int take_drag(float *pending, int min, int max)
@@ -436,8 +439,8 @@ void ios_touch_lead(float *ahead_x, float *ahead_y, float *moved_x, float *moved
 {
 	*ahead_x = *ahead_y = *moved_x = *moved_y = 0;
 
-	// With no tick reading the drag, the ship isn't the finger's to move: the
-	// level is paused or ending, or the ship is gone.
+	// No tick reads the drag while the level is paused or ending, or after
+	// the ship is gone. The pictures then draw the ship at the game's position.
 	if (!mouseRelativeEnabled || SDL_GetTicks() - taken_at > 150)
 		return;
 
@@ -453,7 +456,7 @@ void ios_touch_lead(float *ahead_x, float *ahead_y, float *moved_x, float *moved
 		dy = y * output_h - drag_y;
 		scaleWindowDistanceToScreen(&dx, &dy);
 	}
-	finger_short_reads = short_reads;  // this read is meant to get the newest position
+	finger_short_reads = short_reads;  // Don't count this read: it asks for the newest position on purpose.
 
 	*ahead_x = SDL_clamp(pending_x + dx, SDL_max(room_min.x, -MAX_LEAD), SDL_min(room_max.x, MAX_LEAD));
 	*ahead_y = SDL_clamp(pending_y + dy, SDL_max(room_min.y, -MAX_LEAD), SDL_min(room_max.y, MAX_LEAD));
@@ -461,9 +464,10 @@ void ios_touch_lead(float *ahead_x, float *ahead_y, float *moved_x, float *moved
 	*moved_y = taken.y;
 }
 
-// What a button shows in a level: the icon of the item it works, from one of
-// the game's sprite sheets and in the palette that sheet is drawn with, over a
-// caption.
+// The icon and caption that a button shows in a level. The icon is the sprite
+// of the item the button controls. It comes from one of the game's sprite
+// sheets and uses the palette the game draws that sheet with. The caption goes
+// under the icon.
 typedef struct
 {
 	const Sprite2_array *sheet;
@@ -507,11 +511,14 @@ static ButtonArt button_art(int button)
 	}
 }
 
-// The art is this many game pixels square. Its texture holds each of them as
-// a block of texels, so that the renderer's smoothing only blurs their edges.
+// The art is ART_SIZE game pixels square. Its texture stores each game pixel
+// as a block of ART_TEXELS by ART_TEXELS texels, so the renderer's linear
+// filtering blurs only the pixels' edges.
 enum { ART_SIZE = 40, ART_TEXELS = 4 };
 
-// Adds what's drawn on a surface to the art, in a palette's colors.
+// Copies the nonzero pixels of `surface` onto `art`, converting each palette
+// index to its color in `palette` and enlarging each pixel to a block of
+// texels.
 static void add_to_art(Uint32 *art, const SDL_Surface *surface, const SDL_Color *palette)
 {
 	for (int y = 0; y < ART_SIZE * ART_TEXELS; ++y)
@@ -526,8 +533,8 @@ static void add_to_art(Uint32 *art, const SDL_Surface *surface, const SDL_Color 
 	}
 }
 
-// Returns a button's art as a texture, drawn again when the art has changed.
-// It's NULL when SDL can't make the texture.
+// Returns a texture of a button's art, and redraws the texture when the art
+// has changed. Returns NULL when SDL can't create the texture.
 static SDL_Texture *button_art_texture(SDL_Renderer *renderer, int button)
 {
 	static SDL_Surface *scratch;
@@ -619,7 +626,7 @@ void ios_touch_draw(SDL_Renderer *renderer)
 			}
 		}
 
-		// In a level, each button also shows what it works.
+		// In a level, each button also shows the item it controls.
 		SDL_Texture *const art = mouseRelativeEnabled ? button_art_texture(renderer, i) : NULL;
 		if (art != NULL)
 		{

@@ -105,9 +105,9 @@ double finger_tick_time(double now, double tick_length)
 	time += tick_length;
 
 	// Ticks start up to a refresh late, never early, so the earliest start
-	// seen marks the schedule. The schedule also runs behind by the
-	// difference in length when a short tick follows a long one, as at the
-	// Slow game speed. Start over after a pause.
+	// seen marks the schedule. When a short tick follows a long one,
+	// as at the Slow game speed, the schedule also runs behind by the
+	// difference between the two ticks' lengths. Start over after a pause.
 	if (time > now || time < now - 0.025 - fabs(tick_length - last_length))
 		time = now;
 	last_length = tick_length;

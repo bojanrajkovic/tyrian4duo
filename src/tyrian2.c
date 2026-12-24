@@ -178,10 +178,11 @@ static bool show_frames_until_next_tick(void)
 		}
 
 #ifdef __IPHONEOS__
-		// A tick reads the finger a little in the past, and the pictures
-		// until the next tick lead up to what it drew. Drawn like that, the
-		// ship trails the finger by about a tick and a half. So the ship
-		// alone is drawn where the finger is now.
+		// A tick reads the finger's position from a little in the past, and
+		// the pictures until the next tick move the ship gradually to where
+		// that tick drew it. The two delays make the ship trail the finger by
+		// about a tick and a half. So the ship alone is drawn where the
+		// finger is now.
 		float ahead_x, ahead_y, moved_x, moved_y;
 		ios_touch_lead(&ahead_x, &ahead_y, &moved_x, &moved_y);
 
@@ -3510,16 +3511,17 @@ bool titleScreen(void)
 			}
 
 #ifdef __IPHONEOS__
-			// The codes typed at this screen need keys, so a finger held
-			// down brings up the screen keyboard.
+			// Typing a code at this screen needs a keyboard, so holding a
+			// finger down shows the screen keyboard.
 			if (mousedown && !typing && SDL_GetTicks() - idleStartTick > 600)
 			{
 				typing = true;
 				screenKeyboardShow(true);
 			}
 
-			// The picture shrinks to end above the keyboard when it's next
-			// shown, and the keyboard comes up while this loop waits.
+			// The keyboard comes up while this loop waits, and the layout
+			// moves the picture above the keyboard only when the picture is
+			// shown. So show the picture on every pass.
 			if (typing)
 				JE_showVGA();
 #endif

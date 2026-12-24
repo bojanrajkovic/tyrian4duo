@@ -24,20 +24,21 @@ bool ios_wait_frame(double *time);
 // Call it once every tick of a level.
 void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, int *dy);
 
-// Gives what a picture shown between two ticks needs to draw the ship under
-// the finger: how far the latest tick moved the ship for the drag, and how far
-// the finger has gone ahead of what that tick read. Both are in game pixels
-// and in the directions ios_touch_take_drag uses. All are zero when no tick
-// has taken the drag lately.
+// Computes the two offsets used to draw the ship under the finger in the
+// pictures shown between two ticks. `moved` is how far the latest tick moved
+// the ship for the drag, and `ahead` is how far the finger has gone since the
+// position that tick read. Both offsets are in game pixels and in the
+// directions ios_touch_take_drag uses. All four outputs are zero while no
+// tick is taking the drag, such as when the level is paused.
 void ios_touch_lead(float *ahead_x, float *ahead_y, float *moved_x, float *moved_y);
 
 // Translates a finger event into the mouse and keyboard events the engine
 // already handles, and pushes them onto the SDL event queue.
 void ios_touch_event(const SDL_TouchFingerEvent *finger);
 
-// Call it each time the game is about to read its events. It releases the
-// mouse button for a finger that has lifted, once the press is old enough
-// for the game to have seen it.
+// Releases the mouse button for a finger that has lifted, once the press is
+// old enough for every menu to have read it. Call it each time the game is
+// about to read its events.
 void ios_touch_poll(void);
 
 // Makes SDL's view fill the app's scene. SDL sizes the view from the screen,
