@@ -241,6 +241,9 @@ static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
 // `back` of the way to where the match belonged.
 static void replay(const Tick *tick, int from, int to, const Tick *before, float back, SDL_Surface *const surfaces[SURFACE_COUNT])
 {
+	// How far the first player's ship was last moved back.
+	float ship_back_x = 0, ship_back_y = 0;
+
 	for (int i = from; i < to; ++i)
 	{
 		const Drawing *drawing = &tick->drawings[i];
@@ -254,6 +257,7 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 
 		float exact_x = x + drawing->fraction;
 		float back_y = 0;
+		bool moved_back = false;
 
 		// The first player's ship and what's drawn with it.
 		const bool led = drawing->owner == (Uint32)INTERP_PLAYER << 16;
@@ -282,11 +286,26 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 			{
 				exact_x -= moved_x * back;
 				back_y = moved_y * back;
+				moved_back = true;
+
+				if (led)
+				{
+					ship_back_x = moved_x * back;
+					ship_back_y = back_y;
+				}
 			}
 		}
 
 		if (led)
 		{
+			// Something new that's drawn with the ship, such as a sidekick
+			// on its first tick, goes where the ship goes.
+			if (!moved_back)
+			{
+				exact_x -= ship_back_x;
+				back_y = ship_back_y;
+			}
+
 			exact_x += lead_x;
 			back_y -= lead_y;
 		}
