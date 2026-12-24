@@ -758,12 +758,17 @@ void JE_doSpecialShot(JE_byte playerNum, uint *armor, uint *shield)
 		// touch, a new press means lifting the finger that steers, so the
 		// mode button also fires the special weapon when the rear weapon has
 		// only one mode.
+		// Only a new press of the mode button counts as one, or the weapon
+		// would fire again when the button is let go.
+		static bool modeButtonHeld = false;
 		const bool modeButton = button[4-1] && modeButtonFiresSpecial();
+		const bool modeButtonPressed = modeButton && !modeButtonHeld;
+		modeButtonHeld = modeButton;
 #else
-		const bool modeButton = false;
+		const bool modeButton = false, modeButtonPressed = false;
 #endif
 
-		if (modeButton || (superArcadeMode > 0 && (button[2-1] || button[3-1])))
+		if (modeButtonPressed || (superArcadeMode > 0 && (button[2-1] || button[3-1])))
 		{
 			fireButtonHeld = false;
 		}
