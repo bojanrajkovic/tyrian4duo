@@ -77,8 +77,9 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: OpenTyrian2000
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # Shows the app's iCloud Drive folder in the Files app and on a Mac.
-        # The system reads this only when CURRENT_PROJECT_VERSION changes.
+        # The system reads this only when CURRENT_PROJECT_VERSION increases.
         NSUbiquitousContainers:
           iCloud.com.coderinserepeat.opentyrian2000:
             NSUbiquitousContainerIsDocumentScopePublic: true
