@@ -26,6 +26,10 @@ enum
 };
 
 static bool button_held[BUTTON_COUNT];
+
+// Buttons that may cover the picture are drawn so that it shows through them.
+// The others are drawn in the colors of the game's status panel.
+static bool buttons_overlap_picture = true;
 static SDL_FingerID button_finger[BUTTON_COUNT];
 
 static bool dragging;
@@ -73,6 +77,8 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 
 	const float size = 64 * scale, gap = 12 * scale;
 
+	buttons_overlap_picture = true;
+
 	if (output_h > output_w)
 	{
 		picture->y = safe.y;
@@ -93,15 +99,35 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 			pieces[0].src = playfield_src;
 			*picture = (SDL_Rect){ safe.x, safe.y, safe.w, playfield_src.h * pixel_h };
 
+			// One row under the playfield, as tall as the panel's taller
+			// half and centered in the space: the buttons in a square at
+			// the left, for the thumb that isn't steering, and the panel's
+			// halves together at the right.
+			const float below = picture->y + picture->h;
+			const float row_h = panel_src[0].h * pixel_h * panel;
+			const float row_y = below + (safe.y + safe.h - below - row_h) / 2;
+
 			float x = safe.x + safe.w - gap;
 			for (int i = 1; i >= 0; --i)
 			{
 				const SDL_Rect *src = &panel_src[i];
 				x -= src->w * pixel_w * panel;
-				pieces[1 + i] = (VideoPiece){ *src, { x, picture->y + picture->h + gap, src->w * pixel_w * panel, src->h * pixel_h * panel } };
-				x -= gap;
+				pieces[1 + i] = (VideoPiece){ *src, { x, row_y, src->w * pixel_w * panel, src->h * pixel_h * panel } };
+				x -= gap / 2;
 			}
 			piece_count = 3;
+
+			// Two rows of two buttons, as large as the row's height and
+			// the width left of the panel allow.
+			const float button = SDL_min((row_h - gap) / 2, (x - gap / 2 - safe.x - 2 * gap) / 2);
+			const float grid_x = safe.x + gap, grid_y = row_y + (row_h - 2 * button - gap) / 2;
+			static const int grid[2][2] = { { BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK }, { BUTTON_REAR_MODE, BUTTON_MENU } };
+			for (int row = 0; row < 2; ++row)
+				for (int column = 0; column < 2; ++column)
+					button_rects[grid[row][column]] = (SDL_FRect){ grid_x + column * (button + gap), grid_y + row * (button + gap), button, button };
+
+			buttons_overlap_picture = false;
+			return piece_count;
 		}
 
 		// The menu button goes under the picture, and the others in a row
@@ -296,12 +322,28 @@ void ios_touch_draw(SDL_Renderer *renderer)
 			continue;
 
 		const SDL_FRect rect = button_rects[i];
-		const SDL_Color ink = { 255, 255, 255, button_held[i] ? 200 : 90 };
+		SDL_Color ink = { 255, 255, 255, button_held[i] ? 200 : 90 };
 
-		SDL_SetRenderDrawColor(renderer, 255, 255, 255, button_held[i] ? 70 : 25);
-		SDL_RenderFillRectF(renderer, &rect);
-		SDL_SetRenderDrawColor(renderer, ink.r, ink.g, ink.b, ink.a);
-		SDL_RenderDrawRectF(renderer, &rect);
+		if (buttons_overlap_picture)
+		{
+			SDL_SetRenderDrawColor(renderer, 255, 255, 255, button_held[i] ? 70 : 25);
+			SDL_RenderFillRectF(renderer, &rect);
+			SDL_SetRenderDrawColor(renderer, ink.r, ink.g, ink.b, ink.a);
+			SDL_RenderDrawRectF(renderer, &rect);
+		}
+		else
+		{
+			// A bronze plate with a dark recess, like the panel's frames.
+			const float edge = rect.w / 16;
+			const SDL_FRect recess = { rect.x + edge, rect.y + edge, rect.w - 2 * edge, rect.h - 2 * edge };
+			ink = button_held[i] ? (SDL_Color){ 255, 236, 160, 255 } : (SDL_Color){ 60, 200, 60, 255 };
+
+			SDL_SetRenderDrawColor(renderer, 132, 112, 88, 255);
+			SDL_RenderFillRectF(renderer, &rect);
+			SDL_SetRenderDrawColor(renderer, button_held[i] ? 56 : 12, button_held[i] ? 44 : 12, button_held[i] ? 24 : 12, 255);
+			SDL_RenderFillRectF(renderer, &recess);
+			SDL_SetRenderDrawColor(renderer, ink.r, ink.g, ink.b, ink.a);
+		}
 
 		// The icon is drawn on a 12x12 grid inside the button.
 		const float u = rect.w / 12, left = rect.x, top = rect.y;
