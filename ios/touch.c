@@ -13,6 +13,7 @@
 #include "ios.h"
 
 #include "config.h"
+#include "keyboard.h"
 #include "video.h"
 
 enum
@@ -42,19 +43,55 @@ static SDL_Scancode button_scancode(int button)
 	}
 }
 
-// Buttons sit in a column on the left edge: the menu button at the top, the
-// other three stacked up from the bottom.
-static SDL_FRect button_rect(int button, int output_w, int output_h)
+static SDL_FRect button_rects[BUTTON_COUNT];  // in renderer pixels
+
+// The menu button is always there. The others only do something in a level.
+static bool button_shown(int button)
 {
-	(void)output_w;
+	return button == BUTTON_MENU || mouseRelativeEnabled;
+}
 
-	const float size = output_h / 7.0f;
-	const float gap = size / 4;
+void ios_layout(SDL_Rect *picture, int output_w, int output_h)
+{
+	float top, left, bottom, right;
+	const float scale = ios_fit_window(main_window, &top, &left, &bottom, &right);
+	const SDL_FRect safe = { left * scale, top * scale, output_w - (left + right) * scale, output_h - (top + bottom) * scale };
 
-	SDL_FRect rect = { gap, gap, size, size };
-	if (button != BUTTON_MENU)
-		rect.y = output_h - (BUTTON_COUNT - button) * (size + gap);
-	return rect;
+	const float size = 64 * scale, gap = 12 * scale;
+
+	if (output_h > output_w)
+	{
+		picture->y = safe.y;
+
+		// The menu button goes under the picture, and the others in a row
+		// along the bottom, where a thumb rests.
+		const float below = picture->y + picture->h;
+		for (int i = 0; i < BUTTON_COUNT; ++i)
+		{
+			if (i == BUTTON_MENU)
+				button_rects[i] = (SDL_FRect){ safe.x + gap, below + gap, size, size };
+			else
+				button_rects[i] = (SDL_FRect){ safe.x + gap + (BUTTON_COUNT - 1 - i) * (size + gap), safe.y + safe.h - gap - size, size, size };
+		}
+	}
+	else
+	{
+		// A column at the left: the menu button at the top, the others
+		// stacked up from the bottom. It's centered in the bar beside the
+		// picture when the bar is wide enough, and overlaps the picture
+		// otherwise.
+		float x = safe.x + gap;
+		if (picture->x >= x + size + gap)
+			x = (picture->x - size) / 2;
+
+		for (int i = 0; i < BUTTON_COUNT; ++i)
+		{
+			if (i == BUTTON_MENU)
+				button_rects[i] = (SDL_FRect){ x, safe.y + gap, size, size };
+			else
+				button_rects[i] = (SDL_FRect){ x, safe.y + safe.h - (BUTTON_COUNT - i) * (size + gap), size, size };
+		}
+	}
 }
 
 static void push_key(int button, bool down)
@@ -105,10 +142,10 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 	case SDL_FINGERDOWN:
 		for (int i = 0; i < BUTTON_COUNT; ++i)
 		{
-			const SDL_FRect rect = button_rect(i, output_w, output_h);
+			const SDL_FRect rect = button_rects[i];
 			const float reach = rect.w / 8;  // fingers are less exact than the outline
 
-			if (!button_held[i] &&
+			if (button_shown(i) && !button_held[i] &&
 			    x >= rect.x - reach && x < rect.x + rect.w + reach &&
 			    y >= rect.y - reach && y < rect.y + rect.h + reach)
 			{
@@ -171,15 +208,14 @@ static void fill_triangle(SDL_Renderer *renderer, SDL_Color color,
 
 void ios_touch_draw(SDL_Renderer *renderer)
 {
-	int output_w, output_h;
-	if (SDL_GetRendererOutputSize(renderer, &output_w, &output_h) != 0)
-		return;
-
 	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
 	for (int i = 0; i < BUTTON_COUNT; ++i)
 	{
-		const SDL_FRect rect = button_rect(i, output_w, output_h);
+		if (!button_shown(i))
+			continue;
+
+		const SDL_FRect rect = button_rects[i];
 		const SDL_Color ink = { 255, 255, 255, button_held[i] ? 200 : 90 };
 
 		SDL_SetRenderDrawColor(renderer, 255, 255, 255, button_held[i] ? 70 : 25);

@@ -39,6 +39,9 @@ void ios_init_window(SDL_Window *window)
 	// Otherwise tilting the phone steers the ship, because SDL offers the
 	// accelerometer as a joystick.
 	SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
+	// A drag that starts at the bottom edge moves the ship. Without this it
+	// also starts the swipe that leaves the app.
+	SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
 
 	SDL_SysWMinfo info;
 	SDL_VERSION(&info.version);
@@ -53,4 +56,31 @@ void ios_init_window(SDL_Window *window)
 		[[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
 
 	info.info.uikit.window.windowScene = connectedScene;
+}
+
+float ios_fit_window(SDL_Window *window, float *top, float *left, float *bottom, float *right)
+{
+	*top = *left = *bottom = *right = 0;
+
+	SDL_SysWMinfo info;
+	SDL_VERSION(&info.version);
+	if (!SDL_GetWindowWMInfo(window, &info))
+		return 1;
+
+	UIWindow *uiwindow = info.info.uikit.window;
+	UIView *view = uiwindow.rootViewController.view;
+
+	// SDL sizes its view from the screen, but a scene can be smaller than the
+	// screen or turned the other way, and the view keeps that error when the
+	// scene is resized.
+	if (view.superview != nil && !CGRectEqualToRect(view.frame, view.superview.bounds))
+		view.frame = view.superview.bounds;
+
+	const UIEdgeInsets insets = uiwindow.safeAreaInsets;
+	*top = insets.top;
+	*left = insets.left;
+	*bottom = insets.bottom;
+	*right = insets.right;
+
+	return view.contentScaleFactor;
 }

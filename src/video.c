@@ -396,6 +396,10 @@ static void calc_dst_render_rect(SDL_Surface *const src_surface, SDL_Rect *const
 
 	dst_rect->x = (win_w - dst_rect->w) / 2;
 	dst_rect->y = (win_h - dst_rect->h) / 2;
+
+#ifdef __IPHONEOS__
+	ios_layout(dst_rect, win_w, win_h);
+#endif
 }
 
 static void scale_and_flip(SDL_Surface *src_surface)

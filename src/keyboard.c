@@ -51,7 +51,7 @@ Uint8 keysactive[SDL_NUM_SCANCODES];
 bool new_text;
 char last_text[SDL_TEXTINPUTEVENT_TEXT_SIZE];
 
-static bool mouseRelativeEnabled;
+bool mouseRelativeEnabled;
 
 // Relative mouse position in window coordinates.
 static Sint32 mouseWindowXRelative;

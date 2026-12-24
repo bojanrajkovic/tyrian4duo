@@ -57,9 +57,13 @@ targets:
       properties:
         CFBundleDisplayName: OpenTyrian2000
         UILaunchScreen: {}
-        UIRequiresFullScreen: true
         UIStatusBarHidden: true
+        # The picture is laid out again for any window size, so every
+        # orientation works. iPad and iPhone Duo's inner display rotate and
+        # resize the window whatever is listed here.
         UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIApplicationSceneManifest:
