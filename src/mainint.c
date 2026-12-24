@@ -4751,7 +4751,11 @@ void JE_mainGamePlayerFunctions(void)
 	else
 		tempX = player[0].x;
 
-	tempW = floorf((float)(260 - (tempX - 36)) / (260 - 36) * (24 * 3) - 1);
+	// The layers follow the ship at a third, two ninths, and a ninth of its
+	// speed. Each offset below is rounded down from the one before.
+	const float exact = (float)(260 - (tempX - 36)) / (260 - 36) * (24 * 3) - 1;
+
+	tempW = floorf(exact);
 	mapX3Ofs   = tempW;
 	mapX3Pos   = mapX3Ofs % 24;
 	mapX3bpPos = 1 - (mapX3Ofs / 24);
@@ -4765,11 +4769,18 @@ void JE_mainGamePlayerFunctions(void)
 	mapXPos    = mapXOfs % 24;
 	mapXbpPos  = 1 - (mapXOfs / 24);
 
+	oldMapXOfsFraction = mapXOfsFraction;
+	mapX3OfsFraction = exact - mapX3Ofs;
+	mapX2OfsFraction = exact * 2 / 3 - mapX2Ofs;
+	mapXOfsFraction = exact / 3 - mapXOfs;
+
 	if (background3x1)
 	{
 		mapX3Ofs = mapXOfs;
 		mapX3Pos = mapXPos;
 		mapX3bpPos = mapXbpPos - 1;
+
+		mapX3OfsFraction = mapXOfsFraction;
 	}
 }
 

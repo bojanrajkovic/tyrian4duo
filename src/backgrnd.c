@@ -37,6 +37,7 @@ JE_word backMove, backMove2, backMove3;
 JE_word mapX, mapY, mapX2, mapX3, mapY2, mapY3;
 JE_byte **mapYPos, **mapY2Pos, **mapY3Pos;
 JE_word mapXPos, oldMapXOfs, mapXOfs, mapX2Ofs, mapX2Pos, mapX3Pos, oldMapX3Ofs, mapX3Ofs, tempMapXOfs;
+float oldMapXOfsFraction, mapXOfsFraction, mapX2OfsFraction, oldMapX3OfsFraction, mapX3OfsFraction, tempMapXOfsFraction;
 intptr_t mapXbpPos, mapX2bpPos, mapX3bpPos;
 JE_byte map1YDelay, map1YDelayMax, map2YDelay, map2YDelayMax;
 
@@ -167,6 +168,7 @@ void draw_background_1(SDL_Surface *surface)
 	
 	Uint8 **map = (Uint8 **)mapYPos + mapXbpPos - 12;
 	
+	interp_fraction(mapXOfsFraction);
 	for (int i = -1; i < 7; i++)
 	{
 		interp_owner(INTERP_BG1, i + 1);
@@ -175,6 +177,7 @@ void draw_background_1(SDL_Surface *surface)
 		map += 14;
 	}
 	interp_owner(INTERP_NONE, 0);
+	interp_fraction(0);
 }
 
 void draw_background_2(SDL_Surface *surface)
@@ -189,6 +192,7 @@ void draw_background_2(SDL_Surface *surface)
 		
 		Uint8 **map = (Uint8 **)mapY2Pos + (smoothies[1] ? mapXbpPos : mapX2bpPos) - 12;
 		
+		interp_fraction(smoothies[1] ? mapXOfsFraction : mapX2OfsFraction);
 		for (int i = -1; i < 7; i++)
 		{
 			interp_owner(INTERP_BG2, i + 1);
@@ -197,6 +201,7 @@ void draw_background_2(SDL_Surface *surface)
 			map += 14;
 		}
 		interp_owner(INTERP_NONE, 0);
+		interp_fraction(0);
 	}
 	
 	/*Set Movement of background*/
@@ -222,6 +227,7 @@ void draw_background_2_blend(SDL_Surface *surface)
 	
 	Uint8 **map = (Uint8 **)mapY2Pos + mapX2bpPos - 12;
 	
+	interp_fraction(mapX2OfsFraction);
 	for (int i = -1; i < 7; i++)
 	{
 		interp_owner(INTERP_BG2, i + 1);
@@ -230,6 +236,7 @@ void draw_background_2_blend(SDL_Surface *surface)
 		map += 14;
 	}
 	interp_owner(INTERP_NONE, 0);
+	interp_fraction(0);
 	
 	/*Set Movement of background*/
 	if (--map2YDelay == 0)
@@ -261,6 +268,7 @@ void draw_background_3(SDL_Surface *surface)
 	
 	Uint8 **map = (Uint8 **)mapY3Pos + mapX3bpPos - 12;
 	
+	interp_fraction(mapX3OfsFraction);
 	for (int i = -1; i < 7; i++)
 	{
 		interp_owner(INTERP_BG3, i + 1);
@@ -269,6 +277,7 @@ void draw_background_3(SDL_Surface *surface)
 		map += 15;
 	}
 	interp_owner(INTERP_NONE, 0);
+	interp_fraction(0);
 }
 
 void JE_filterScreen(JE_shortint col, JE_shortint int_)

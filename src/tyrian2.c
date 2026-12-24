@@ -228,6 +228,8 @@ void JE_drawEnemy(int enemyOffset) // actually does a whole lot more than just d
 {
 	player[0].x -= 25;
 
+	interp_fraction(tempMapXOfsFraction);
+
 	for (int i = enemyOffset - 25; i < enemyOffset; i++)
 	{
 		interp_owner(INTERP_ENEMY, i);
@@ -669,6 +671,7 @@ draw_enemy_end:
 		;
 	}
 	interp_owner(INTERP_NONE, 0);
+	interp_fraction(0);
 
 	player[0].x += 25;
 }
@@ -847,6 +850,7 @@ start_level_first:
 	mapX2Pos = 0;
 	mapX3Pos = 0;
 	mapX3Ofs = 0;
+	mapXOfsFraction = mapX2OfsFraction = mapX3OfsFraction = 0;
 	mapXbpPos = 0;
 	mapX2bpPos = 0;
 	mapX3bpPos = 0;
@@ -1305,6 +1309,7 @@ level_loop:
 		}
 
 		oldMapX3Ofs = mapX3Ofs;
+		oldMapX3OfsFraction = mapX3OfsFraction;
 
 		enemyOnScreen = 0;
 	}
@@ -1411,6 +1416,7 @@ level_loop:
 	lastEnemyOnScreen = enemyOnScreen;
 
 	tempMapXOfs = mapXOfs;
+	tempMapXOfsFraction = mapXOfsFraction;
 	tempBackMove = backMove;
 	JE_drawEnemy(50);
 	JE_drawEnemy(100);
@@ -1485,6 +1491,7 @@ level_loop:
 		lastEnemyOnScreen = enemyOnScreen;
 
 		tempMapXOfs = mapX2Ofs;
+		tempMapXOfsFraction = mapX2OfsFraction;
 		tempBackMove = 0;
 		JE_drawEnemy(25);
 
@@ -1502,6 +1509,7 @@ level_loop:
 	if (!topEnemyOver)
 	{
 		tempMapXOfs = (background3x1 == 0) ? oldMapX3Ofs : mapXOfs;
+		tempMapXOfsFraction = (background3x1 == 0) ? oldMapX3OfsFraction : mapXOfsFraction;
 		tempBackMove = backMove3;
 		JE_drawEnemy(75);
 	}
@@ -1949,6 +1957,7 @@ draw_player_shot_loop_end:
 	if (topEnemyOver)
 	{
 		tempMapXOfs = (background3x1 == 0) ? oldMapX3Ofs : oldMapXOfs;
+		tempMapXOfsFraction = (background3x1 == 0) ? oldMapX3OfsFraction : oldMapXOfsFraction;
 		tempBackMove = backMove3;
 		JE_drawEnemy(75);
 	}
@@ -1959,6 +1968,7 @@ draw_player_shot_loop_end:
 		lastEnemyOnScreen = enemyOnScreen;
 
 		tempMapXOfs = mapX2Ofs;
+		tempMapXOfsFraction = mapX2OfsFraction;
 		tempBackMove = 0;
 		JE_drawEnemy(25);
 

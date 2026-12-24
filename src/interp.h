@@ -86,6 +86,13 @@ void interp_end_tick(void);
 // Sets the owner of the drawings that follow.
 void interp_owner(InterpOwner owner, unsigned int index);
 
+// Says that the drawings that follow really belong `fraction` of a pixel to
+// the right of where they're drawn. The background layers follow the ship
+// sideways in whole pixels, a fraction of its speed, so they move a pixel on
+// some ticks and two on others. With the dropped fraction, a picture between
+// two ticks puts a layer where it would be if it moved evenly.
+void interp_fraction(float fraction);
+
 // Records the pixels that changed without a recorded drawing since the last
 // call. Calling it after such code keeps those pixels below later drawings.
 void interp_sync(void);

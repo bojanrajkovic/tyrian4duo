@@ -50,6 +50,7 @@ typedef struct
 	Uint16 ordinal;  // position among the drawings of the same owner
 	Uint32 owner;    // InterpOwner << 16 | index, 0 for none
 	Sint16 x, y;
+	float fraction;  // of a pixel, to add to x
 	const void *data;
 	int a, b, c;
 } Drawing;
@@ -78,6 +79,7 @@ static unsigned int rendered;  // calls to interp_render, for the self-check
 static int synced;  // drawings of cur already replayed onto the shadows
 static Uint32 owner;
 static Uint16 ordinal;
+static float fraction;
 
 // The shadows hold a replay of the tick so far, to compare the game's surfaces
 // against. interp_render draws into the scratch surfaces.
@@ -140,12 +142,12 @@ static void build_matches(Tick *tick)
 	}
 }
 
-// How far a drawing that moved `distance` since the tick before is moved back.
-// Drawings that moved the same distance get the same answer, so an enemy on
-// the ground stays in step with the ground.
-static int shift_back(int distance, float back)
+// Rounds a position to a pixel. Drawings at the same distance from each other
+// before rounding stay that far apart, so an enemy on the ground stays in step
+// with the ground.
+static int whole_pixel(float position)
 {
-	return (int)floorf(distance * back + 0.5f);
+	return (int)floorf(position + 0.5f);
 }
 
 static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
@@ -222,8 +224,10 @@ static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
 	}
 }
 
-// Replays drawings [from, to) of a tick. Each drawing that has a match in
-// `before` is moved `back` of the way to where the match was drawn.
+// Replays drawings [from, to) of a tick. Without `before`, each drawing goes
+// exactly where the game drew it. With it, each goes where it really belongs,
+// fraction of a pixel included, and one that has a match in `before` is moved
+// `back` of the way to where the match belonged.
 static void replay(const Tick *tick, int from, int to, const Tick *before, float back, SDL_Surface *const surfaces[SURFACE_COUNT])
 {
 	for (int i = from; i < to; ++i)
@@ -231,10 +235,19 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 		const Drawing *drawing = &tick->drawings[i];
 		int x = drawing->x, y = drawing->y;
 
-		const Drawing *match = before != NULL && drawing->owner != 0 ? find_match(before, drawing) : NULL;
+		if (before == NULL)
+		{
+			draw(drawing, x, y, surfaces[drawing->surface]);
+			continue;
+		}
+
+		float exact_x = x + drawing->fraction;
+
+		const Drawing *match = drawing->owner != 0 ? find_match(before, drawing) : NULL;
 		if (match != NULL)
 		{
-			int moved_x = x - match->x, moved_y = y - match->y;
+			float moved_x = exact_x - (match->x + match->fraction);
+			int moved_y = y - match->y;
 
 			if ((drawing->op == INTERP_OP_BG_ROW || drawing->op == INTERP_OP_BG_ROW_BLEND) &&
 			    (match->op == INTERP_OP_BG_ROW || match->op == INTERP_OP_BG_ROW_BLEND))
@@ -250,14 +263,14 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 				moved_y -= rows * 28;
 			}
 
-			if (abs(moved_x) <= MAX_SHIFT && abs(moved_y) <= MAX_SHIFT)
+			if (fabsf(moved_x) <= (float)MAX_SHIFT && abs(moved_y) <= MAX_SHIFT)
 			{
-				x -= shift_back(moved_x, back);
-				y -= shift_back(moved_y, back);
+				exact_x -= moved_x * back;
+				y -= whole_pixel(moved_y * back);
 			}
 		}
 
-		draw(drawing, x, y, surfaces[drawing->surface]);
+		draw(drawing, whole_pixel(exact_x), y, surfaces[drawing->surface]);
 	}
 }
 
@@ -308,6 +321,21 @@ static void record_differences(int surface)
 	cur->drawings[cur->count++] = (Drawing){ .op = INTERP_OP_PIXELS, .surface = surface, .data = runs, .a = out - runs };
 }
 
+// Replays the latest tick onto the scratch surfaces and returns the one that
+// holds the playfield, or NULL if the tick can't be replayed.
+static SDL_Surface *render(const Tick *before, float back)
+{
+	if (!cur->complete || cur->truncated)
+		return NULL;
+
+	for (int i = 0; i < SURFACE_COUNT; ++i)
+		memcpy(scratch[i]->pixels, cur->start[i], SURFACE_BYTES);
+
+	replay(cur, 0, cur->count, before, back, scratch);
+
+	return scratch[0];
+}
+
 static void start_recording(void)
 {
 	create_surfaces();
@@ -325,6 +353,7 @@ static void start_recording(void)
 
 	synced = 0;
 	owner = 0;
+	fraction = 0;
 	interp_recording = true;
 }
 
@@ -372,7 +401,7 @@ void interp_end_tick(void)
 	{
 		static unsigned int tick_count, differing, unrecorded_bytes, unrecorded_max;
 
-		const SDL_Surface *replayed = interp_render(1);
+		const SDL_Surface *replayed = render(NULL, 0);
 		const Uint8 *real = game_screen->pixels, *again = replayed != NULL ? replayed->pixels : real;
 		for (int i = 0; i < SURFACE_BYTES; ++i)
 			differing += real[i] != again[i];
@@ -388,7 +417,7 @@ void interp_end_tick(void)
 
 			fprintf(stderr, "interp: %u ticks, %u pixels differ from a replay, %u bytes a tick of unrecorded pixels (most %u), %d drawings, truncated %d, %.1f ticks/s, %.1f frames/s\n",
 			        tick_count, differing, unrecorded_bytes / 350, unrecorded_max, cur->count, cur->truncated,
-			        350000.0 / (now - last_time), (rendered - last_rendered - 350) * 1000.0 / (now - last_time));
+			        350000.0 / (now - last_time), (rendered - last_rendered) * 1000.0 / (now - last_time));
 			differing = unrecorded_bytes = unrecorded_max = 0;
 			last_time = now;
 			last_rendered = rendered;
@@ -400,6 +429,11 @@ void interp_owner(InterpOwner new_owner, unsigned int index)
 {
 	owner = new_owner << 16 | (index & 0xffff);
 	ordinal = 0;
+}
+
+void interp_fraction(float new_fraction)
+{
+	fraction = new_fraction;
 }
 
 void interp_sync(void)
@@ -426,7 +460,7 @@ void interp_record_slow(InterpOp op, SDL_Surface *surface, int x, int y, const v
 	cur->drawings[cur->count++] = (Drawing){
 		.op = op, .surface = index,
 		.owner = owner, .ordinal = owner != 0 ? ordinal++ : 0,
-		.x = x, .y = y, .data = data, .a = a, .b = b, .c = c,
+		.x = x, .y = y, .fraction = fraction, .data = data, .a = a, .b = b, .c = c,
 	};
 }
 
@@ -434,13 +468,5 @@ SDL_Surface *interp_render(float alpha)
 {
 	++rendered;
 
-	if (!cur->complete || cur->truncated)
-		return NULL;
-
-	for (int i = 0; i < SURFACE_COUNT; ++i)
-		memcpy(scratch[i]->pixels, cur->start[i], SURFACE_BYTES);
-
-	replay(cur, 0, cur->count, prev->complete ? prev : NULL, 1 - SDL_clamp(alpha, 0, 1), scratch);
-
-	return scratch[0];
+	return render(prev->complete ? prev : NULL, 1 - SDL_clamp(alpha, 0, 1));
 }
