@@ -692,37 +692,43 @@ draw_enemy_end:
 
 #ifdef __IPHONEOS__
 // iOS can end the app while it's in the background. A file in the user
-// directory marks that a level is in progress, so that the next launch can
-// load the LAST LEVEL save, which every level writes when it starts.
-static const char *level_marker_path(void)
+// directory marks that a game is in progress, so that the next launch can
+// load the LAST LEVEL save. The mark stays until the game returns to the
+// title screen.
+static const char *game_marker_path(void)
 {
 	static char path[600];
-	snprintf(path, sizeof(path), "%s/level-in-progress", get_user_directory());
+	snprintf(path, sizeof(path), "%s/game-in-progress", get_user_directory());
 	return path;
 }
 
-static void mark_level_in_progress(bool in_progress)
+static void mark_game_in_progress(void)
 {
-	if (!in_progress)
-	{
-		remove(level_marker_path());
-		return;
-	}
-
-	FILE *const marker = fopen(level_marker_path(), "w");
+	FILE *const marker = fopen(game_marker_path(), "w");
 	if (marker != NULL)
 		fclose(marker);
 }
 
 // Removes the mark. Returns true if it was there.
-static bool take_level_in_progress(void)
+static bool take_game_in_progress(void)
 {
-	return remove(level_marker_path()) == 0;
+	return remove(game_marker_path()) == 0;
 }
 #else
-static void mark_level_in_progress(bool in_progress) { (void)in_progress; }
-static bool take_level_in_progress(void) { return false; }
+static void mark_game_in_progress(void) {}
+static bool take_game_in_progress(void) { return false; }
 #endif
+
+// Writes the LAST LEVEL save, which the game loads after the ship is lost.
+static void save_backup_game(void)
+{
+	if (play_demo || doNotSaveBackup || timedBattleMode)
+		return;
+
+	JE_saveGame(twoPlayerMode ? 22 : 11, "LAST LEVEL    ");
+
+	mark_game_in_progress();
+}
 
 void JE_main(void)
 {
@@ -745,8 +751,6 @@ void JE_main(void)
 	   the loadmap function. */
 
 start_level:
-
-	mark_level_in_progress(false);
 
 	mouseSetRelative(false);
 
@@ -1040,13 +1044,7 @@ start_level_first:
 	set_volume(tyrMusicVolume, fxVolume);
 
 	/*Save backup game*/
-	if (!play_demo && !doNotSaveBackup && !timedBattleMode)
-	{
-		temp = twoPlayerMode ? 22 : 11;
-		JE_saveGame(temp, "LAST LEVEL    ");
-
-		mark_level_in_progress(true);
-	}
+	save_backup_game();
 
 	if (!play_demo && record_demo)
 	{
@@ -2775,6 +2773,13 @@ new_game:
 							itemAvailMax[i] = j;
 						}
 
+#ifdef __IPHONEOS__
+						// Without this save, the newest LAST LEVEL save is from
+						// before the level that just finished. If iOS ended the
+						// app in the shop, the player would have to play that
+						// level again.
+						save_backup_game();
+#endif
 						JE_itemScreen();
 						break;
 
@@ -3454,6 +3459,12 @@ bool titleScreen(void)
 	if (shopSpriteSheet.data == NULL)
 		JE_loadCompShapes(&shopSpriteSheet, '1');  // need mouse pointer sprites
 
+	// A mark found at launch means that iOS ended the app during a game. A mark
+	// found on a later visit to the title screen is from a game that has ended.
+	static bool launched = false;
+	const bool game_was_in_progress = take_game_in_progress() && !launched;
+	launched = true;
+
 	// To test a level, set TYRIAN_START="episode,section". The game then
 	// skips the menus once and starts a one-player game at that section of
 	// the episode's script. doc/levels.txt lists each level's section.
@@ -3474,9 +3485,8 @@ bool titleScreen(void)
 		return true;
 	}
 
-	// iOS ended the app during a level. Load that level's LAST LEVEL save,
-	// as the game does after the ship is lost.
-	if (take_level_in_progress() && saveFiles[11 - 1].level > 0)
+	// Load the LAST LEVEL save, which the game also loads after the ship is lost.
+	if (game_was_in_progress && saveFiles[11 - 1].level > 0)
 	{
 		gameJustLoaded = true;
 		JE_loadGame(11);
