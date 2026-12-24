@@ -209,6 +209,10 @@ void service_SDL_events(JE_boolean clear_new)
 		new_text = false;
 	}
 
+#ifdef __IPHONEOS__
+	ios_touch_poll();
+#endif
+
 	while (SDL_PollEvent(&ev))
 	{
 		switch (ev.type)

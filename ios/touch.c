@@ -227,6 +227,23 @@ static void push_mouse_button(bool down)
 	SDL_PushEvent(&ev);
 }
 
+// A quick tap's press and release can reach the game together, and most of
+// its menus only look at whether the button is down each time round. So a
+// release waits until its press is this old, which is longer than any menu
+// goes between two looks.
+enum { SHORTEST_PRESS_MS = 60 };
+static Uint32 press_time;
+static bool release_waiting;
+
+void ios_touch_poll(void)
+{
+	if (release_waiting && SDL_GetTicks() - press_time >= SHORTEST_PRESS_MS)
+	{
+		release_waiting = false;
+		push_mouse_button(false);
+	}
+}
+
 // Adds the way from where the ship has followed the finger to a new position.
 static void drag_to(float x, float y)
 {
@@ -277,8 +294,14 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 			drag_x = x;
 			drag_y = y;
 			pending_x = pending_y = 0;
+			if (release_waiting)
+			{
+				release_waiting = false;
+				push_mouse_button(false);
+			}
 			push_mouse_motion(x, y);
 			push_mouse_button(true);
+			press_time = SDL_GetTicks();
 		}
 		break;
 
@@ -312,7 +335,8 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 				drag_to(x, y);
 
 			dragging = false;
-			push_mouse_button(false);
+			release_waiting = true;
+			ios_touch_poll();
 		}
 		break;
 	}

@@ -28,6 +28,11 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 // already handles, and pushes them onto the SDL event queue.
 void ios_touch_event(const SDL_TouchFingerEvent *finger);
 
+// Call it each time the game is about to read its events. It releases the
+// mouse button for a finger that has lifted, once the press is old enough
+// for the game to have seen it.
+void ios_touch_poll(void);
+
 // Makes SDL's view fill the app's scene. SDL sizes the view from the screen,
 // but a scene can be smaller than the screen or turned the other way. Call it
 // before asking the renderer for its output size.
