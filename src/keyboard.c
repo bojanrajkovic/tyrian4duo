@@ -206,6 +206,47 @@ void mouseGetRelativePosition(Sint32 *const out_x, Sint32 *const out_y)
 	mouseWindowYRelative = 0;
 }
 
+#ifdef __TVOS__
+// SDL reports the Siri Remote's buttons as keys. A level checks its keys once
+// a tick and misses a press whose release arrives before the next check. So
+// service_SDL_events leaves a released key set in keysactive until its press
+// is SHORTEST_KEY_PRESS_MS old. ios/touch.c delays the touch buttons' key
+// releases too.
+// shortcut: when a tick is longer than SHORTEST_KEY_PRESS_MS, a level can
+// still miss a quick press. If a level drops presses at a slow game speed,
+// also hold the release until the next tick has checked the keys, as
+// touch.c does.
+enum { SHORTEST_KEY_PRESS_MS = 60 };
+static Uint32 key_press_time[SDL_NUM_SCANCODES];
+static SDL_Scancode late_releases[8];
+static int late_release_count;
+
+// Clears each key in late_releases whose press is at least
+// SHORTEST_KEY_PRESS_MS old.
+static void release_late_keys(void)
+{
+	for (int i = late_release_count - 1; i >= 0; --i)
+	{
+		if (SDL_GetTicks() - key_press_time[late_releases[i]] >= SHORTEST_KEY_PRESS_MS)
+		{
+			keysactive[late_releases[i]] = 0;
+			late_releases[i] = late_releases[--late_release_count];
+		}
+	}
+}
+
+// Removes a key from late_releases without releasing it, because the key is
+// pressed again.
+static void cancel_late_release(SDL_Scancode key)
+{
+	for (int i = late_release_count - 1; i >= 0; --i)
+	{
+		if (late_releases[i] == key)
+			late_releases[i] = late_releases[--late_release_count];
+	}
+}
+#endif
+
 void service_SDL_events(JE_boolean clear_new)
 {
 #ifdef __IPHONEOS__
@@ -226,6 +267,9 @@ void service_SDL_events(JE_boolean clear_new)
 
 #ifdef __IPHONEOS__
 	ios_touch_poll();
+#endif
+#ifdef __TVOS__
+	release_late_keys();
 #endif
 
 	while (SDL_PollEvent(&ev))
@@ -266,6 +310,10 @@ void service_SDL_events(JE_boolean clear_new)
 					break;
 				}
 
+#ifdef __TVOS__
+				cancel_late_release(ev.key.keysym.scancode);
+				key_press_time[ev.key.keysym.scancode] = SDL_GetTicks();
+#endif
 				keysactive[ev.key.keysym.scancode] = 1;
 
 				newkey = true;
@@ -277,6 +325,12 @@ void service_SDL_events(JE_boolean clear_new)
 				return;
 
 			case SDL_KEYUP:
+#ifdef __TVOS__
+				if (SDL_GetTicks() - key_press_time[ev.key.keysym.scancode] < SHORTEST_KEY_PRESS_MS &&
+				    late_release_count < (int)COUNTOF(late_releases))
+					late_releases[late_release_count++] = ev.key.keysym.scancode;
+				else
+#endif
 				keysactive[ev.key.keysym.scancode] = 0;
 				keydown = false;
 				return;

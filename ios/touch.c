@@ -427,6 +427,17 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 	const float x = finger->x * output_w;
 	const float y = finger->y * output_h;
 
+#ifdef __TVOS__
+	// On tvOS every finger event is a touch on the Siri Remote, and SDL
+	// reports each touch as starting at the center of the screen. In a level
+	// the touches steer the ship, and steering uses only the distance that
+	// the finger moves. Outside a level the game would treat a touch as a
+	// click at the center of the screen, so this function handles only
+	// SDL_FINGERUP. SDL_FINGERUP ends a drag that began in a level.
+	if (!mouseRelativeEnabled && finger->type != SDL_FINGERUP)
+		return;
+#endif
+
 	switch (finger->type)
 	{
 	case SDL_FINGERDOWN:

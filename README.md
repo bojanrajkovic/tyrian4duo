@@ -30,6 +30,9 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   iPhone) controller works in the menus and in a level as soon as it connects.
   The bottom face button or the right trigger fires. A level hides its touch
   buttons while a controller is connected.
+- **Apple TV.** The app also builds for tvOS, where you play it with a
+  controller or the Siri Remote. The remote's touch surface steers the ship
+  like a trackpad, and its buttons work the menus.
 - **Any shape of screen.** In a wide window the playfield fills the height,
   and the buttons sit in a column at the picture's left or right edge. In a
   tall window the playfield fills the width, and the status panel and buttons

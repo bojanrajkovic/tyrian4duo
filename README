@@ -32,14 +32,16 @@ Then open ios/OpenTyrian2000.xcodeproj and run the OpenTyrian2000 scheme.
 Xcode copies data/ into the app. Saved games and settings go in the app's
 Documents folder.
 
-The OpenTyrian2000TV scheme builds the same game for Apple TV. The tvOS app
-uses the same bundle ID as the iOS app, so both share one App Store Connect
-record and one iCloud Drive folder. The tvOS app keeps saved games and
-settings in its Library/Caches folder, which tvOS can empty when the Apple TV
-runs low on space. The app then restores the named saves and the high scores
-from iCloud Drive. The settings and the LAST LEVEL save exist only on the
-device, so the settings return to their defaults and the LAST LEVEL save is
-lost.
+The OpenTyrian2000TV scheme builds the same game for Apple TV. You play the
+tvOS app with a game controller or the Siri Remote.
+
+The tvOS app uses the same bundle ID as the iOS app, so both share one App
+Store Connect record and one iCloud Drive folder. The tvOS app keeps saved
+games and settings in its Library/Caches folder, which tvOS can empty when the
+Apple TV runs low on space. The app then restores the named saves and the high
+scores from iCloud Drive. The settings and the LAST LEVEL save exist only on
+the device, so the settings return to their defaults and the LAST LEVEL save
+is lost.
 
 To run on a device, set DEVELOPMENT_TEAM in ios/project.yml to your own team
 and run xcodegen again. The app has the iCloud capability, so Xcode needs an
@@ -124,7 +126,7 @@ left in a wide window.
 An iPhone plays a haptic when the ship picks something up, takes a hit to its
 armor, or is lost. The Haptics setting in Setup turns haptics off.
 
-== Game Controllers (iOS) ======================================================
+== Game Controllers (iOS and tvOS) =============================================
 
 A game controller works in the menus and in a level as soon as it connects.
 While a controller is connected, a level hides every touch button except
@@ -162,6 +164,22 @@ to check each tick's replay against the frame the game drew.
 Each tick reads the finger's position at a time exactly one tick after the
 last, so an even drag moves the ship evenly. ios/finger_test.c checks this;
 its first lines say how to run it.
+
+== Siri Remote (tvOS) ==========================================================
+
+You can also play the tvOS app with the Siri Remote. The remote has too few
+buttons for the sidekicks, so you need a game controller to fire them.
+
+touch surface                 -- in a level, move the ship by the distance
+                                 that your thumb moves. The ship fires while
+                                 your thumb is on the surface.
+swipe                         -- in a menu, move the selection
+center button                 -- in a menu, confirm. In a level, change the
+                                 rear weapon's mode.
+Back                          -- in a menu, go back. In a level, open the
+                                 in-game menu. On the title screen, quit to
+                                 the Home Screen.
+Play/Pause                    -- pause
 
 == Keyboard Controls ===========================================================
 

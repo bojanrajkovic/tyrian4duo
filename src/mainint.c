@@ -3373,7 +3373,8 @@ void JE_mainKeyboardInput(void)
 	}
 
 	/* pause game */
-	pause_pressed = pause_pressed || keysactive[SDL_SCANCODE_P];
+	// SDL reports the Siri Remote's Play/Pause button as the Pause key.
+	pause_pressed = pause_pressed || keysactive[SDL_SCANCODE_P] || keysactive[SDL_SCANCODE_PAUSE];
 
 	/* in-game setup */
 	ingamemenu_pressed = ingamemenu_pressed || keysactive[SDL_SCANCODE_ESCAPE];

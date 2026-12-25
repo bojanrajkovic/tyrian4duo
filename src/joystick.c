@@ -299,6 +299,15 @@ void init_joysticks(void)
 	// button on every controller. A Nintendo controller labels that button B.
 	SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
 
+#ifdef __TVOS__
+	// With this hint set to 0, SDL reports the Siri Remote as a keyboard and
+	// a touch surface instead of a controller with three buttons. SDL sends
+	// the remote's swipes and button presses as the arrow, Return, Escape,
+	// and Pause keys, which the menus already handle. It sends the remote's
+	// touches as finger events, which steer the ship as they do on a phone.
+	SDL_SetHint(SDL_HINT_TV_REMOTE_AS_JOYSTICK, "0");
+#endif
+
 	// The game controller subsystem loads each controller's layout.
 	// check_assigned uses the layout to read a control.
 	const Uint32 subsystems = SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER;
