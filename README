@@ -84,8 +84,9 @@ the command to run it. doc/levels.txt says how to test a replay in the
 simulator.
 
 The iOS app has no Graphics menu and no software scalers: the renderer enlarges
-the picture to fit the window at 4:3. It always plays at Pentium detail, so
-the in-game menu has no detail setting. The fastest game speed the menu offers
+the picture to fit the window at 4:3. On tvOS the picture is 8:5, with square
+pixels, so it fills more of a TV's width. The app always plays at Pentium
+detail, so the in-game menu has no detail setting. The fastest game speed the menu offers
 is Normal. The app offers only the one-player modes, and its Options menus
 leave out the joystick, keyboard, and mouse settings.
 On iPhone Duo, the clock and status icons are in a row along the top edge,
