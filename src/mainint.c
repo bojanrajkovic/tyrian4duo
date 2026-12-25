@@ -3771,6 +3771,16 @@ redo:
 					}
 				}
 
+#ifdef __IPHONEOS__
+				// A controller's stick sets the ship's speed directly, up to
+				// the keyboard's top speed, and bypasses the mouse code below.
+				// That code adds its own acceleration, which moves the ship
+				// faster than the keyboard does and makes it drift after the
+				// player lets go of the stick.
+				enum { STICK_MAX_SPEED = 5 };
+				int stickX = 0, stickY = 0;
+#endif
+
 				/* joystick input */
 				detect_joysticks();
 				if ((inputDevice == 0 || inputDevice >= 3) && joysticks > 0)
@@ -3783,8 +3793,13 @@ redo:
 
 						if (joystick[j].analog)
 						{
+#ifdef __IPHONEOS__
+							stickX += joystick_axis_speed(j, joystick[j].x, STICK_MAX_SPEED);
+							stickY += joystick_axis_speed(j, joystick[j].y, STICK_MAX_SPEED);
+#else
 							mouseXC += joystick_axis_reduce(j, joystick[j].x);
 							mouseYC += joystick_axis_reduce(j, joystick[j].y);
+#endif
 
 							link_gun_analog = joystick_analog_angle(j, &link_gun_angle);
 						}
@@ -3915,6 +3930,14 @@ redo:
 					accelYC--;
 
 #ifdef __IPHONEOS__
+				// This filter shows the playfield upside down.
+				const bool flipped = smoothies[9-1];
+
+				// The stick's move comes after the acceleration is worked
+				// out, so that it adds no drift.
+				this_player->x += stickX;
+				this_player->y += flipped ? -stickY : stickY;
+
 				// A finger drags the ship by the distance the finger moves.
 				// The mouse code above doesn't suit that: it moves the ship
 				// a quarter of the distance and leaves it drifting. This move
@@ -3922,9 +3945,6 @@ redo:
 				// no drift either.
 				if ((inputDevice == 0 || inputDevice == 2) && !play_demo && !ios_replay_restoring())
 				{
-					// This filter shows the playfield upside down.
-					const bool flipped = smoothies[9-1];
-
 					int dx, dy;
 					ios_touch_take_drag(40 - this_player->x, 256 - this_player->x,
 					                    flipped ? this_player->y - 160 : 10 - this_player->y,

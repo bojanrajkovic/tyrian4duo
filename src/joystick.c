@@ -80,6 +80,19 @@ int joystick_axis_reduce(int j, int value)
 	return value / (3000 - 200 * joystick[j].sensitivity);
 }
 
+// converts a joystick axis value to a ship speed of up to max_speed pixels a tick
+int joystick_axis_speed(int j, int value, int max_speed)
+{
+	assert(j < joysticks);
+
+	const int range = joystick_analog_max - joystick[j].threshold * 1000;
+	value = joystick_axis_threshold(j, value);
+
+	// Round to the nearest speed, so a stick that stops short of its full
+	// travel still reaches max_speed.
+	return (value * max_speed + (value < 0 ? -range : range) / 2) / range;
+}
+
 // converts analog joystick axes to an angle
 // returns false if axes are centered (there is no angle)
 bool joystick_analog_angle(int j, float *angle)

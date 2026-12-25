@@ -74,6 +74,7 @@ extern int joysticks;
 extern Joystick *joystick;
 
 int joystick_axis_reduce(int j, int value);
+int joystick_axis_speed(int j, int value, int max_speed);
 bool joystick_analog_angle(int j, float *angle);
 
 // On iOS, opens the controllers that have connected since the last call and

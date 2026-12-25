@@ -131,8 +131,10 @@ armor, or is lost. The Haptics setting in Setup turns haptics off.
 
 A game controller works in the menus and in a level as soon as it connects.
 While a controller is connected, a level hides every touch button except
-MENU. A drag still steers the ship. Controllers label their buttons
-differently, so the table below lists each button by its position:
+MENU. A drag still steers the ship. The farther you push the stick, the
+faster the ship moves, up to the keyboard's top speed. The ship stops when you
+let go. Controllers label their buttons differently, so the table below lists
+each button by its position:
 
 left stick, d-pad             -- move the ship, or the selection in a menu
 bottom button, right trigger  -- fire; each new press also fires the special
