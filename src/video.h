@@ -66,7 +66,7 @@ typedef struct
 	SDL_Rect src, dst;
 } VideoPiece;
 
-enum { VIDEO_MAX_PIECES = 3 };
+enum { VIDEO_MAX_PIECES = 7 };
 
 // Waits for the display's next refresh and gives the time, in seconds, at which
 // a frame drawn now will be shown. Returns false where that isn't known.

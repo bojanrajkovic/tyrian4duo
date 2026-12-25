@@ -137,8 +137,12 @@ counts down from 3 and then resumes the level. Outside the title screen, the
 screen keyboard appears only when the game asks for a name, and it goes away
 when that dialog closes.
 
-The app runs in any orientation and window size. In a tall window, a level
-shows the playfield at the window's full width with the status panel under it.
+The app runs in any orientation and at any window size. In a tall window, a
+level shows the playfield at the window's full width with the status panel
+under it, at the right edge. When the whole panel fits at the same scale as
+the playfield, as on a phone, it's in one piece. Otherwise its top and bottom
+halves are side by side. The buttons are under the playfield at the other
+edge.
 
 The game runs at its original 34.78 ticks a second. During a level, and in
 the shop's weapon preview, the app draws in-between frames at the display's

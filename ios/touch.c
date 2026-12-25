@@ -121,6 +121,11 @@ static bool button_shown(int button)
 static const SDL_Rect playfield_src = { 0, 0, 264, 200 };
 static const SDL_Rect panel_src[2] = { { 264, 0, 56, 110 }, { 264, 110, 56, 90 } };
 
+// The whole status panel, and a part of it that contains only the texture
+// that fills the panel's unused space.
+static const SDL_Rect panel_whole = { 264, 0, 56, 200 };
+static const SDL_Rect panel_filler = { 282, 100, 34, 10 };
+
 int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 {
 	SDL_Rect *const picture = &pieces[0].dst;
@@ -168,54 +173,79 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		const float pixel_w = safe.w / playfield_src.w;
 		const float pixel_h = pixel_w * picture->h * pieces[0].src.w / (picture->w * pieces[0].src.h);
 
-		// The status panel then goes under the playfield, its halves side by
-		// side, as large as the space there allows.
-		const float room = safe.y + safe.h - (safe.y + playfield_src.h * pixel_h) - 2 * gap;
-		const float panel = SDL_min(1, room / (panel_src[0].h * pixel_h));
+		// The status panel then goes under the playfield, in a space that is
+		// `deck` pixels high.
+		const float deck = safe.h - playfield_src.h * pixel_h;
 
 		// In a level the whole picture leaves most of a tall window empty.
 		// Half size is the smallest at which the panel's text can be read.
-		if (mouseRelativeEnabled && panel >= 0.5f)
+		if (mouseRelativeEnabled && (deck - 2 * gap) / (panel_src[0].h * pixel_h) >= 0.5f)
 		{
 			pieces[0].src = playfield_src;
 			*picture = (SDL_Rect){ safe.x, safe.y, safe.w, playfield_src.h * pixel_h };
+			const int below = picture->y + picture->h;
 
-			// One row under the playfield, as tall as the panel's taller
-			// half and centered in the space: the buttons in a square at
-			// one side, for the thumb that isn't steering, and the panel's
-			// halves together at the other.
-			const float below = picture->y + picture->h;
-			const float row_h = panel_src[0].h * pixel_h * panel;
-			const float row_y = below + (safe.y + safe.h - below - row_h) / 2;
-
-			// The halves are equally wide.
-			const float panel_w = panel_src[0].w * pixel_w * panel;
-			const float panel_x = touchButtonsRight ? safe.x + gap : safe.x + safe.w - gap - 2 * panel_w - gap / 2;
-			for (int i = 0; i < 2; ++i)
+			// The panel is at the window's right edge, as it is on the game's
+			// screen, and the buttons are at the left edge, for the thumb
+			// that isn't steering. touchButtonsRight swaps the two.
+			int panel_w;
+			if (deck >= panel_whole.h * pixel_h)
 			{
-				const SDL_Rect *src = &panel_src[i];
-				pieces[1 + i] = (VideoPiece){ *src, { panel_x + i * (panel_w + gap / 2), row_y, panel_w, src->h * pixel_h * panel } };
+				// The whole panel fits at the playfield's pixel size. It runs
+				// down the edge from the bar under the playfield.
+				panel_w = panel_whole.w * pixel_w;
+				const int panel_x = touchButtonsRight ? safe.x : safe.x + safe.w - panel_w;
+				pieces[1] = (VideoPiece){ panel_whole, { panel_x, below, panel_w, panel_whole.h * pixel_h } };
+				piece_count = 2;
 			}
-			piece_count = 3;
+			else
+			{
+				// The panel's halves go side by side with no gap between
+				// them, as tall as `deck` allows.
+				const float panel = SDL_min(1, deck / (panel_src[0].h * pixel_h));
+				const int half_w = panel_src[0].w * pixel_w * panel;
+				panel_w = 2 * half_w;
+				const int panel_x = touchButtonsRight ? safe.x : safe.x + safe.w - panel_w;
+				for (int i = 0; i < 2; ++i)
+					pieces[1 + i] = (VideoPiece){ panel_src[i], { panel_x + i * half_w, below, half_w, panel_src[i].h * pixel_h * panel } };
 
-			// The buttons go in two rows of two, as large as the row's
-			// height and the width beside the panel allow. The special
-			// button adds a third row above them or a third column beside
-			// them, whichever leaves the buttons larger. With a third row,
-			// the grid can be taller than the panel, so the space under
-			// the playfield limits its height.
-			const float two_rows = (row_h - gap) / 2;
-			const float size_2x2 = SDL_min(two_rows, (safe.w - 2 * panel_w - 4.5f * gap) / 2);
-			const float size_3x2 = SDL_min(size_2x2, (room - 2 * gap) / 3);
-			const float size_2x3 = SDL_min(two_rows, (safe.w - 2 * panel_w - 5.5f * gap) / 3);
+				// The second half is shorter than the first, so the corner
+				// under it is empty. The layout fills that corner with two
+				// rows of `panel_filler`. Each row is one whole copy and a
+				// second copy cropped to the width that is left. The layout
+				// leaves the corner empty in a two-player level, because the
+				// game draws a sidekick's display where `panel_filler` is.
+				const SDL_Rect corner = { panel_x + half_w, below + pieces[2].dst.h, half_w, pieces[1].dst.h - pieces[2].dst.h };
+				const int copy_w = panel_filler.w * half_w / panel_src[0].w;
+				for (int row = 0; row < 2 && !twoPlayerMode; ++row)
+				{
+					const int y = corner.y + row * (corner.h / 2), h = row ? corner.h - corner.h / 2 : corner.h / 2;
+					pieces[3 + 2 * row] = (VideoPiece){ panel_filler, { corner.x, y, copy_w, h } };
+					pieces[4 + 2 * row] = (VideoPiece){
+						{ panel_filler.x, panel_filler.y, panel_src[0].w - panel_filler.w, panel_filler.h },
+						{ corner.x + copy_w, y, corner.w - copy_w, h } };
+				}
+				piece_count = twoPlayerMode ? 3 : 7;
+			}
+
+			// The buttons go in two rows of two under the playfield's bar,
+			// as large as the space beside the panel allows, up to one and
+			// a half times their usual size. The special button adds a
+			// third row under them or a third column beside them, whichever
+			// leaves the buttons larger.
+			const float beside_panel = safe.w - panel_w;
+			const float two_rows = SDL_min(1.5f * size, (deck - 3 * gap) / 2);
+			const float size_2x2 = SDL_min(two_rows, (beside_panel - 3 * gap) / 2);
+			const float size_3x2 = SDL_min(size_2x2, (deck - 4 * gap) / 3);
+			const float size_2x3 = SDL_min(two_rows, (beside_panel - 4 * gap) / 3);
 			const bool third_row = special_shown && size_3x2 >= size_2x3;
 			const bool third_column = special_shown && !third_row;
-			const int rows = 2 + third_row, columns = 2 + third_column;
+			const int columns = 2 + third_column;
 			const float button = third_row ? size_3x2 : third_column ? size_2x3 : size_2x2;
 
 			const float pitch = button + gap;
 			const float grid_x = touchButtonsRight ? safe.x + safe.w - columns * pitch : safe.x + gap;
-			const float grid_y = below + (safe.y + safe.h - below - rows * pitch + gap) / 2;
+			const float grid_y = below + gap;
 
 			// A third column goes on the side toward the panel, so that the
 			// other four buttons stay at the edge of the screen.
@@ -225,8 +255,8 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 			static const int block[2][2] = { { BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK }, { BUTTON_REAR_MODE, BUTTON_MENU } };
 			for (int row = 0; row < 2; ++row)
 				for (int column = 0; column < 2; ++column)
-					button_rects[block[row][column]] = (SDL_FRect){ grid_x + (block_column + column) * pitch, grid_y + (row + third_row) * pitch, button, button };
-			button_rects[BUTTON_SPECIAL] = (SDL_FRect){ grid_x + special_column * pitch, grid_y, button, button };
+					button_rects[block[row][column]] = (SDL_FRect){ grid_x + (block_column + column) * pitch, grid_y + row * pitch, button, button };
+			button_rects[BUTTON_SPECIAL] = (SDL_FRect){ grid_x + special_column * pitch, grid_y + 2 * third_row * pitch, button, button };
 
 			buttons_overlap_picture = false;
 			return piece_count;
