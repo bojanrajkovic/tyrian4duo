@@ -16,6 +16,7 @@
 #include "episodes.h"
 #include "finger.h"
 #include "fonthand.h"
+#include "joystick.h"
 #include "keyboard.h"
 #include "nortsong.h"
 #include "palette.h"
@@ -73,7 +74,7 @@ enum { MAX_DRAG = 12 };
 
 // Returns the key that a button presses. The game has no key that fires only
 // the special weapon, so this function returns SDL_SCANCODE_UNKNOWN for the
-// special button, and push_key skips it. A level reads that button once a
+// special button, and push_button_key skips it. A level reads that button once a
 // tick with ios_touch_special_held instead.
 static SDL_Scancode button_scancode(int button)
 {
@@ -95,15 +96,23 @@ static SDL_FRect button_rects[BUTTON_COUNT];  // in renderer pixels
 // which fires its special weapons with the sidekick buttons.
 static bool button_shown(int button)
 {
+	// Hides the level's touch buttons while a game controller is
+	// connected. The controller has a button for each action that the touch
+	// buttons perform, so they would be duplicates that cover part of the
+	// playfield.
+	bool level_buttons = mouseRelativeEnabled;
+	for (int j = 0; j < joysticks; ++j)
+		level_buttons = level_buttons && joystick[j].handle == NULL;
+
 	switch (button)
 	{
 	case BUTTON_MENU:
 		return true;
 	case BUTTON_SPECIAL:
-		return mouseRelativeEnabled && player[0].items.special > 0 &&
+		return level_buttons && player[0].items.special > 0 &&
 		       superArcadeMode == SA_NONE && !modeButtonFiresSpecial();
 	default:
-		return mouseRelativeEnabled;
+		return level_buttons;
 	}
 }
 
@@ -275,7 +284,7 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 	return piece_count;
 }
 
-static void push_key(int button, bool down)
+static void push_button_key(int button, bool down)
 {
 	const SDL_Scancode scancode = button_scancode(button);
 	if (scancode == SDL_SCANCODE_UNKNOWN)
@@ -345,7 +354,7 @@ void ios_touch_poll(void)
 		if (key_release_waiting[i] && now - key_press_time[i] >= SHORTEST_PRESS_MS && checked)
 		{
 			key_release_waiting[i] = false;
-			push_key(i, false);
+			push_button_key(i, false);
 		}
 	}
 }
@@ -396,9 +405,9 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 				if (key_release_waiting[i])
 				{
 					key_release_waiting[i] = false;
-					push_key(i, false);
+					push_button_key(i, false);
 				}
-				push_key(i, true);
+				push_button_key(i, true);
 				key_press_time[i] = SDL_GetTicks();
 				key_press_take[i] = drag_takes;
 				return;

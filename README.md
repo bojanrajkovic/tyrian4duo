@@ -28,7 +28,8 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   takes a hit to its armor, or is lost. A setting turns haptics off.
 - **Game controllers.** An Xbox, PlayStation, Switch Pro, or MFi (Made for
   iPhone) controller works in the menus and in a level as soon as it connects.
-  The bottom face button or the right trigger fires.
+  The bottom face button or the right trigger fires. A level hides its touch
+  buttons while a controller is connected.
 - **Any shape of screen.** In a wide window the playfield fills the height,
   and the buttons sit in a column at the picture's left or right edge. In a
   tall window the playfield fills the width, and the status panel and buttons
