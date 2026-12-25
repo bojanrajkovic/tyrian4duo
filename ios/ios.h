@@ -45,10 +45,11 @@ void ios_touch_lead(float back, float *lead_x, float *lead_y);
 void ios_saves_start(void);
 
 // Brings the save file and its copy in iCloud Drive into agreement. The file
-// that changed since they last agreed replaces the other. If the copy replaces
-// the save file, this function loads the game's save slots again. Call it
-// after the game writes the save file and when the app returns to the
-// foreground.
+// that changed since they last agreed replaces the other, apart from the LAST
+// LEVEL saves. The save file keeps its own LAST LEVEL saves, and those in the
+// copy stay empty. If the copy replaces the save file, this function loads the
+// game's save slots again. Call it after the game writes the save file and
+// when the app returns to the foreground.
 void ios_saves_sync(void);
 
 // Sets the renderer's scale, the number of pixels it draws in a point, to the

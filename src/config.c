@@ -648,13 +648,13 @@ void JE_setNewGameSpeed(void)
 	setDelay(frameCountMax);
 }
 
-void JE_encryptSaveTemp(void)
+void JE_encryptSave(JE_byte *saveTemp)
 {
 	JE_SaveGameTemp s3;
 	JE_word x;
 	JE_byte y;
 
-	memcpy(&s3, &saveTemp, sizeof(s3));
+	memcpy(&s3, saveTemp, sizeof(s3));
 
 	y = 0;
 	for (x = 0; x < SAVE_FILE_SIZE; x++)
@@ -694,9 +694,12 @@ void JE_encryptSaveTemp(void)
 	}
 }
 
-// Decrypts the save slots at the start of a save file into `s2`. Returns
-// false if they fail a checksum.
-static bool decryptSave(const JE_byte *file, JE_byte *s2)
+void JE_encryptSaveTemp(void)
+{
+	JE_encryptSave(saveTemp);
+}
+
+bool JE_decryptSave(const JE_byte *file, JE_byte *s2)
 {
 	JE_boolean correct = true;
 	int x;
@@ -766,7 +769,7 @@ static bool decryptSave(const JE_byte *file, JE_byte *s2)
 bool JE_saveFileValid(const JE_byte *file)
 {
 	JE_SaveGameTemp s2;
-	return decryptSave(file, s2);
+	return JE_decryptSave(file, s2);
 }
 
 void JE_decryptSaveTemp(void)
@@ -774,7 +777,7 @@ void JE_decryptSaveTemp(void)
 	JE_SaveGameTemp s2;
 
 	/* Barf and die if save file doesn't validate */
-	if (!decryptSave(saveTemp, s2))
+	if (!JE_decryptSave(saveTemp, s2))
 	{
 		fprintf(stderr, "Error reading save file!\n");
 		exit(255);

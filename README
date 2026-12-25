@@ -45,13 +45,17 @@ it.
 
 With iCloud Drive on, the app keeps a copy of the save file, tyrian.sav, in an
 OpenTyrian2000 folder in iCloud Drive. The Files app and a Mac show that
-folder, and the desktop game can read the file. When another device changes
-the copy, the app replaces its own save file with the copy and loads the save
-slots again. When both the copy and the device's own file have changed, the
+folder, and the desktop game can read the file. The copy contains the named
+saves and the high scores. Its LAST LEVEL slots are empty. A LAST LEVEL save
+is the game in progress, which the game loads when the ship is lost, so each
+device keeps its own. When another device changes the copy, the app replaces
+its own named saves and high scores with the copy's and loads the save slots
+again. When both the copy and the device's own file have changed, the
 app uses the copy and saves the device's file beside it as
 "tyrian (replaced <time>).sav". Rename that file to tyrian.sav to get its
 saves back. The settings files stay on the device.
-ios/savesync_test.c tests the code that decides which file replaces the other.
+ios/savesync_test.c tests the code that decides which file replaces the other
+and the code that replaces a save file's LAST LEVEL saves.
 Its first lines give the command to run it.
 
 When iOS ends the app during a level, the next launch goes back to the moment

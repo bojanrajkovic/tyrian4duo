@@ -219,4 +219,13 @@ void JE_loadGame(JE_byte slot);
 void JE_encryptSaveTemp(void);
 void JE_decryptSaveTemp(void);
 
+// Decrypts the save slots at the start of a save file into `slots`, a
+// JE_SaveGameTemp. Returns false if they fail a checksum.
+bool JE_decryptSave(const JE_byte *file, JE_byte *slots);
+
+// Encrypts the save slots in `slots`, a JE_SaveGameTemp, in place and writes
+// their checksums after them. Afterwards `slots` is the first
+// sizeof(JE_SaveGameTemp) bytes of a save file.
+void JE_encryptSave(JE_byte *slots);
+
 #endif /* CONFIG_H */

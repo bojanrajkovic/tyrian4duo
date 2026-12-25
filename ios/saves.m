@@ -6,6 +6,10 @@
 // show that folder, and iCloud syncs the remote file between devices.
 // savesync.c decides which file replaces the other.
 //
+// The LAST LEVEL saves in the remote file are empty. A LAST LEVEL save is the
+// game in progress on one device, and a device that loaded another device's
+// LAST LEVEL save would continue the other device's game.
+//
 // The settings files stay on the device, because a volume or a button layout
 // that's right for one phone can be wrong for another.
 
@@ -134,6 +138,27 @@ static void keep_conflict_versions(void)
 		[NSFileVersion removeOtherVersionsOfItemAtURL:url error:NULL];
 }
 
+_Static_assert(SYNC_SLOT_COUNT == SAVE_FILES_NUM && SYNC_SLOT_COUNT * SYNC_SLOT_SIZE == SAVE_FILES_SIZE,
+               "savesync.h and config.h disagree about the save slots");
+
+// Returns a copy of `file` that has the LAST LEVEL saves of `last_levels`, or
+// empty LAST LEVEL saves when `last_levels` is nil. Both arguments are save
+// files.
+static NSData *with_last_levels(NSData *file, NSData *last_levels)
+{
+	JE_SaveGameTemp slots, donor;
+	JE_decryptSave(file.bytes, slots);
+	if (last_levels != nil)
+		JE_decryptSave(last_levels.bytes, donor);
+
+	sync_set_last_levels(slots, last_levels != nil ? donor : NULL);
+	JE_encryptSave(slots);
+
+	NSMutableData *const copy = [file mutableCopy];
+	[copy replaceBytesInRange:NSMakeRange(0, sizeof(slots)) withBytes:slots];
+	return copy;
+}
+
 static RemoteState remote_state(void)
 {
 	NSURL *const url = remote_url();
@@ -167,8 +192,13 @@ static bool sync_files(void)
 
 	keep_conflict_versions();
 
-	NSData *const local = [NSData dataWithContentsOfURL:local_url()];
+	NSData *local = [NSData dataWithContentsOfURL:local_url()];
 	NSData *const base = [NSData dataWithContentsOfURL:base_url()];
+
+	// A local file that an interrupted write cut short is unreadable, so the
+	// sync treats it as missing.
+	if (local != nil && (local.length != TYRIAN_SAV_SIZE || !JE_saveFileValid(local.bytes)))
+		local = nil;
 
 	const RemoteState state = remote_state();
 	NSData *const remote = state == REMOTE_PRESENT ? read_remote(remote_url()) : nil;
@@ -187,23 +217,27 @@ static bool sync_files(void)
 		return false;
 	}
 
-	const bool local_is_remote = local != nil && remote != nil && [local isEqualToData:remote];
+	// This device uploads and compares `shared`, which is its save file with
+	// empty LAST LEVEL saves.
+	NSData *const shared = local != nil ? with_last_levels(local, nil) : nil;
+
+	const bool local_is_remote = shared != nil && remote != nil && [shared isEqualToData:remote];
 	const SyncAction action = sync_decide(local != nil, state, base != nil,
 	                                      local_is_remote,
-	                                      local != nil && base != nil && [local isEqualToData:base],
+	                                      shared != nil && base != nil && [shared isEqualToData:base],
 	                                      remote != nil && base != nil && [remote isEqualToData:base]);
 
 	switch (action)
 	{
 	case SYNC_NOTHING:
-		if (local_is_remote && ![local isEqualToData:base])
-			[local writeToURL:base_url() atomically:YES];
+		if (local_is_remote && ![shared isEqualToData:base])
+			[shared writeToURL:base_url() atomically:YES];
 		return false;
 
 	case SYNC_PUSH:
-		if (write_remote(remote_url(), local, remote))
+		if (write_remote(remote_url(), shared, remote))
 		{
-			[local writeToURL:base_url() atomically:YES];
+			[shared writeToURL:base_url() atomically:YES];
 			SDL_Log("saves: copied this device's save file to iCloud Drive");
 		}
 		else
@@ -220,7 +254,8 @@ static bool sync_files(void)
 			return false;
 		// fall through
 	case SYNC_PULL:
-		if (![remote writeToURL:local_url() atomically:YES])
+		// This device keeps its own LAST LEVEL saves.
+		if (![with_last_levels(remote, local) writeToURL:local_url() atomically:YES])
 		{
 			SDL_Log("saves: couldn't replace this device's save file");
 			return false;
