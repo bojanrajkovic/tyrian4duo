@@ -133,8 +133,11 @@ targets:
   OpenTyrian2000TV:
     templates: [Game]
     platform: tvOS
+    sources:
+      - path: AssetsTV.xcassets
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image
         PRODUCT_NAME: OpenTyrian2000
         TARGETED_DEVICE_FAMILY: "3"
     info:
