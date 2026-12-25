@@ -47,6 +47,7 @@
 #include "sprite.h"
 #include "vga256d.h"
 #include "video.h"
+#include "xmas.h"
 
 #ifdef __IPHONEOS__
 #include "ios.h"
@@ -702,11 +703,27 @@ static const char *game_marker_path(void)
 	return path;
 }
 
+// Writes the mark. The mark stores the answer to the Christmas prompt, so
+// that the launch that resumes the game doesn't ask again.
 static void mark_game_in_progress(void)
 {
 	FILE *const marker = fopen(game_marker_path(), "w");
 	if (marker != NULL)
+	{
+		fputc(xmas ? '1' : '0', marker);
 		fclose(marker);
+	}
+}
+
+bool game_in_progress(bool *christmas)
+{
+	FILE *const marker = fopen(game_marker_path(), "r");
+	if (marker == NULL)
+		return false;
+
+	*christmas = fgetc(marker) == '1';
+	fclose(marker);
+	return true;
 }
 
 // Removes the mark. Returns true if it was there.
@@ -717,6 +734,7 @@ static bool take_game_in_progress(void)
 #else
 static void mark_game_in_progress(void) {}
 static bool take_game_in_progress(void) { return false; }
+bool game_in_progress(bool *christmas) { (void)christmas; return false; }
 #endif
 
 // Writes the LAST LEVEL save, which the game loads after the ship is lost.

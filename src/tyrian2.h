@@ -66,6 +66,12 @@ void JE_loadMap(void);
 void networkStartScreen(void);
 #endif
 bool titleScreen(void);
+
+// Returns true if iOS ended the app during a game. The next visit to the
+// title screen resumes that game. If it returns true, it also sets
+// `*christmas` to the answer that the player gave to the Christmas prompt when
+// the game started.
+bool game_in_progress(bool *christmas);
 bool newGame(void);
 bool newSuperArcadeGame(unsigned int i);
 bool newSuperTyrianGame(void);

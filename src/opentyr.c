@@ -813,7 +813,13 @@ int main(int argc, char *argv[])
 	JE_loadPals();
 	JE_loadMainShapeTables(xmas ? "tyrianc.shp" : "tyrian.shp");
 
-	if (xmas && !override_xmas && (SDL_getenv("TYRIAN_START") != NULL || !xmas_prompt()))
+	// A launch that resumes a game skips the Christmas prompt and the intro
+	// logos. It reuses the answer that the player gave when the game started.
+	bool resumed_xmas = false;
+	const bool resuming = game_in_progress(&resumed_xmas);
+
+	if (xmas && !override_xmas &&
+	    (SDL_getenv("TYRIAN_START") != NULL || (resuming ? !resumed_xmas : !xmas_prompt())))
 	{
 		xmas = false;
 
@@ -860,7 +866,7 @@ int main(int argc, char *argv[])
 	}
 
 #ifdef NDEBUG
-	if (!isNetworkGame)
+	if (!isNetworkGame && !resuming)
 		intro_logos();
 #endif
 
