@@ -40,6 +40,8 @@ static CGRect keyboardFrame;
 
 @end
 
+#if !TARGET_OS_TV
+
 // SDL reads the interface's orientation from UIApplication's
 // statusBarOrientation, and UIKit reports it only for an app without scenes.
 // SDL then assumes portrait and gives its view a portrait shape each time the
@@ -73,6 +75,8 @@ static CGRect keyboardFrame;
 }
 
 @end
+
+#endif // !TARGET_OS_TV
 
 // Records when the screen sensed each finger position. SDL's finger events
 // carry the time the game asked for events instead, which is once a tick.
@@ -144,7 +148,7 @@ static void start_frame_clock(void)
 
 	// The scene's display link follows the scene from one display to another.
 	CADisplayLink *link;
-	if (@available(iOS 27.0, *))
+	if (@available(iOS 27.0, tvOS 27.0, *))
 		link = [connectedScene displayLinkWithTarget:clock selector:@selector(frame:)];
 	else
 		link = [CADisplayLink displayLinkWithTarget:clock selector:@selector(frame:)];
@@ -193,9 +197,13 @@ void ios_match_screen_scale(SDL_Window *window)
 
 void ios_init_window(SDL_Window *window)
 {
+#if !TARGET_OS_TV
+	// This notification is unavailable on tvOS, so keyboardFrame stays empty
+	// there.
 	[NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillChangeFrameNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
 		keyboardFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
 	}];
+#endif
 
 	// touch.c turns touches into mouse events itself.
 	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");

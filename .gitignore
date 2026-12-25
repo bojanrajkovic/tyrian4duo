@@ -40,4 +40,5 @@ tyrian.sav
 /ios/OpenTyrian2000.xcodeproj/
 /ios/build/
 /ios/Info.plist
+/ios/Info-tvOS.plist
 /ios/OpenTyrian2000.entitlements

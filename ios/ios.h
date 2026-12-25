@@ -98,7 +98,12 @@ typedef enum
 
 // Plays the haptic for an event in a level when the Haptics setting is on. It
 // returns early in a demo and while the app replays a level. iOS ignores the
-// call on a device without a haptic engine.
+// call on a device without a haptic engine. The tvOS app defines ios_haptic as
+// an empty function, because an Apple TV doesn't have a haptic engine.
+#ifdef __TVOS__
+static inline void ios_haptic(IosHaptic haptic) { (void)haptic; }
+#else
 void ios_haptic(IosHaptic haptic);
+#endif
 
 #endif // IOS_H

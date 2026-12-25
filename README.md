@@ -121,7 +121,8 @@ has focus again.
 The iOS code is in `ios/`, and the engine changes are in `src/`.
 
 - `ios/build-sdl.sh` builds SDL2 as a static library, and XcodeGen generates
-  the Xcode project from `ios/project.yml`.
+  the Xcode project from `ios/project.yml`. The project has an iOS app and a
+  tvOS app that share their sources.
 - Set the environment variable `TYRIAN_START` to an episode and section, such
   as `1,3`, to start the game at that level. `doc/levels.txt` lists every
   level of every episode.

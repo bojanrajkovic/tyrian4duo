@@ -96,6 +96,12 @@ static SDL_FRect button_rects[BUTTON_COUNT];  // in renderer pixels
 // which fires its special weapons with the sidekick buttons.
 static bool button_shown(int button)
 {
+#ifdef __TVOS__
+	// Hides every touch button in the tvOS app, because a TV screen doesn't
+	// sense touches.
+	(void)button;
+	return false;
+#else
 	// Hides the level's touch buttons while a game controller is
 	// connected. The controller has a button for each action that the touch
 	// buttons perform, so they would be duplicates that cover part of the
@@ -114,6 +120,7 @@ static bool button_shown(int button)
 	default:
 		return level_buttons;
 	}
+#endif
 }
 
 // The game's screen during a level: the playfield with the bar under it, and

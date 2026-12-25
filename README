@@ -25,12 +25,16 @@ the ios/SDL submodule.
 
   git submodule update --init
   ios/import-data.sh /path/to/tyrian2000.zip   # unpacks the data into data/
-  ios/build-sdl.sh                             # builds SDL2 for iOS, run once
+  ios/build-sdl.sh                             # builds SDL2 for iOS and tvOS, run once
   cd ios && xcodegen                           # creates OpenTyrian2000.xcodeproj
 
 Then open ios/OpenTyrian2000.xcodeproj and run the OpenTyrian2000 scheme.
 Xcode copies data/ into the app. Saved games and settings go in the app's
 Documents folder.
+
+The OpenTyrian2000TV scheme builds the same game for Apple TV. The tvOS app
+uses the same bundle ID as the iOS app, so both share one App Store Connect
+record and one iCloud Drive folder.
 
 To run on a device, set DEVELOPMENT_TEAM in ios/project.yml to your own team
 and run xcodegen again. The app has the iCloud capability, so Xcode needs an
