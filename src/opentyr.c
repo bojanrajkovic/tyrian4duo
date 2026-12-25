@@ -148,7 +148,8 @@ void setupMenu(void)
 #endif
 				{ MENU_ITEM_SOUND, "Sound...", "Change the sound settings." },
 				{ MENU_ITEM_JUKEBOX, "Jukebox", "Listen to the music of Tyrian." },
-#ifdef __IPHONEOS__
+#if defined(__IPHONEOS__) && !defined(__TVOS__)
+				// Only the iOS app has touch buttons and haptics.
 				{ MENU_ITEM_TOUCH_BUTTONS, "Buttons:", "Put the in-level buttons on the left or the right." },
 				{ MENU_ITEM_HAPTICS, "Haptics:", "Feel pickups, armor hits, and the loss of your ship." },
 #endif
