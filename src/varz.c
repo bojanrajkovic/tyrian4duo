@@ -762,25 +762,26 @@ void JE_doSpecialShot(JE_byte playerNum, uint *armor, uint *shield)
 
 #ifdef __IPHONEOS__
 		// The special weapon fires on a new press of the fire button. By
-		// touch, a new press means lifting the finger that steers, so the
+		// touch, a new press means lifting the finger that steers. So the
 		// mode button also fires the special weapon when the rear weapon has
-		// only one mode.
-		// Only the tick in which the mode button goes down counts as a new
+		// only one mode, and the special button fires it when the rear
+		// weapon has two.
+		// Only the tick in which either button goes down counts as a new
 		// press of the fire button. Otherwise the weapon would fire again
-		// after the mode button is released.
-		static bool modeButtonHeld = false;
-		const bool modeButton = button[4-1] && modeButtonFiresSpecial();
-		const bool modeButtonPressed = modeButton && !modeButtonHeld;
-		modeButtonHeld = modeButton;
+		// after the button is released.
+		static bool specialButtonHeld = false;
+		const bool specialButton = button[5-1] || (button[4-1] && modeButtonFiresSpecial());
+		const bool specialButtonPressed = specialButton && !specialButtonHeld;
+		specialButtonHeld = specialButton;
 #else
-		const bool modeButton = false, modeButtonPressed = false;
+		const bool specialButton = false, specialButtonPressed = false;
 #endif
 
-		if (modeButtonPressed || (superArcadeMode > 0 && (button[2-1] || button[3-1])))
+		if (specialButtonPressed || (superArcadeMode > 0 && (button[2-1] || button[3-1])))
 		{
 			fireButtonHeld = false;
 		}
-		if (!button[1-1] && !modeButton && !(superArcadeMode != SA_NONE && (button[2-1] || button[3-1])))
+		if (!button[1-1] && !specialButton && !(superArcadeMode != SA_NONE && (button[2-1] || button[3-1])))
 		{
 			fireButtonHeld = false;
 		}

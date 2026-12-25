@@ -90,10 +90,12 @@ LEFT, RIGHT      -- fire the left or right sidekick; each button shows its
                     sidekick's icon
 MODE button      -- change the rear weapon's mode; it shows the rear weapon's
                     icon
-SPECIAL button   -- fire the special weapon. It replaces the MODE button when
-                    the rear weapon has only one mode and the ship has a
-                    special weapon. Lifting the steering finger and touching
-                    again also fires the special weapon.
+SPECIAL button   -- fire the special weapon; it shows the special weapon's
+                    icon. It appears when the ship has a special weapon. It
+                    replaces the MODE button when the rear weapon has only
+                    one mode, and is a separate button when the rear weapon
+                    has two. Lifting the steering finger and touching again
+                    also fires the special weapon.
 
 Setup has a Buttons setting that puts the buttons shown in a level on the left
 or the right, for steering with either thumb. The MENU button stays at the top

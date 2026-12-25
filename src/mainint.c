@@ -62,7 +62,7 @@
 #include <ctype.h>
 #include <string.h>
 
-bool button[4];
+bool button[5];
 
 #define MAX_PAGE 8
 #define TOPICS 6
@@ -3698,6 +3698,7 @@ redo:
 		button[2-1] = false;
 		button[3-1] = false;
 		button[4-1] = false;
+		button[5-1] = false;
 
 		/* --- Movement Routine Beginning --- */
 
@@ -3882,6 +3883,8 @@ redo:
 					                    &dx, &dy);
 					this_player->x += dx;
 					this_player->y += flipped ? -dy : dy;
+
+					button[5-1] = ios_touch_special_held();
 				}
 #endif
 			}   /*endLevel*/

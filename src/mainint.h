@@ -25,7 +25,7 @@
 #include "player.h"
 #include "sprite.h"
 
-extern bool button[4]; // fire, left fire, right fire, mode swap
+extern bool button[5]; // fire, left fire, right fire, mode swap, special weapon (the iOS app's special button)
 
 extern JE_shortint constantLastX;
 extern JE_word textErase;

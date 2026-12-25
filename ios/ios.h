@@ -24,6 +24,12 @@ bool ios_wait_frame(double *time);
 // Call it once every tick of a level.
 void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, int *dy);
 
+// Returns true while a finger holds the special button, which fires the
+// special weapon. The app shows that button when the ship has a special
+// weapon and the mode button changes the rear weapon's mode. Call it once
+// every tick of a level.
+bool ios_touch_special_held(void);
+
 // Computes the lead for a picture shown between two ticks. The lead is how far
 // the picture draws the ship from where it would otherwise be, so that the
 // ship is under the finger. `back` is the fraction, from 1 down to 0, of the

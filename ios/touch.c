@@ -33,6 +33,7 @@
 enum
 {
 	BUTTON_MENU,
+	BUTTON_SPECIAL,
 	BUTTON_REAR_MODE,
 	BUTTON_RIGHT_SIDEKICK,
 	BUTTON_LEFT_SIDEKICK,
@@ -70,10 +71,15 @@ enum { TAKEN_RECENTLY_MS = 150 };
 // The farthest a drag moves the ship in a tick. The mouse can move it this far.
 enum { MAX_DRAG = 12 };
 
+// Returns the key that a button presses. The game has no key that fires only
+// the special weapon, so this function returns SDL_SCANCODE_UNKNOWN for the
+// special button, and push_key skips it. A level reads that button once a
+// tick with ios_touch_special_held instead.
 static SDL_Scancode button_scancode(int button)
 {
 	switch (button)
 	{
+	case BUTTON_SPECIAL:        return SDL_SCANCODE_UNKNOWN;
 	case BUTTON_REAR_MODE:      return keySettings[KEY_SETTING_CHANGE_FIRE];
 	case BUTTON_LEFT_SIDEKICK:  return keySettings[KEY_SETTING_LEFT_SIDEKICK];
 	case BUTTON_RIGHT_SIDEKICK: return keySettings[KEY_SETTING_RIGHT_SIDEKICK];
@@ -84,9 +90,21 @@ static SDL_Scancode button_scancode(int button)
 static SDL_FRect button_rects[BUTTON_COUNT];  // in renderer pixels
 
 // The menu button is always there. The others only do something in a level.
+// The special button is there when the ship has a special weapon and the mode
+// button changes the rear weapon's mode. It's hidden for a super arcade ship,
+// which fires its special weapons with the sidekick buttons.
 static bool button_shown(int button)
 {
-	return button == BUTTON_MENU || mouseRelativeEnabled;
+	switch (button)
+	{
+	case BUTTON_MENU:
+		return true;
+	case BUTTON_SPECIAL:
+		return mouseRelativeEnabled && player[0].items.special > 0 &&
+		       superArcadeMode == SA_NONE && !modeButtonFiresSpecial();
+	default:
+		return mouseRelativeEnabled;
+	}
 }
 
 // The game's screen during a level: the playfield with the bar under it, and
@@ -105,13 +123,15 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 
 	// What the layout depends on changes rarely: a rotation, a fold, the
 	// keyboard. A line for each change shows what the system did and when.
-	static float logged[8];
-	const float inputs[8] = { output_w, output_h, top, left, bottom, right, keyboard, mouseRelativeEnabled };
+	const bool special_shown = button_shown(BUTTON_SPECIAL);
+
+	static float logged[9];
+	const float inputs[9] = { output_w, output_h, top, left, bottom, right, keyboard, mouseRelativeEnabled, special_shown };
 	if (memcmp(logged, inputs, sizeof(logged)) != 0)
 	{
 		memcpy(logged, inputs, sizeof(logged));
-		SDL_Log("layout at %u ms: %dx%d pixels, %g pixels a point, edges %g %g %g %g, keyboard %g, in a level %d",
-		        (unsigned)SDL_GetTicks(), output_w, output_h, scale, top, left, bottom, right, keyboard, mouseRelativeEnabled);
+		SDL_Log("layout at %u ms: %dx%d pixels, %g pixels a point, edges %g %g %g %g, keyboard %g, in a level %d, special button %d",
+		        (unsigned)SDL_GetTicks(), output_w, output_h, scale, top, left, bottom, right, keyboard, mouseRelativeEnabled, special_shown);
 	}
 
 	const float size = 64 * scale, gap = 12 * scale;
@@ -169,15 +189,35 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 			}
 			piece_count = 3;
 
-			// Two rows of two buttons, as large as the row's height and
-			// the width beside the panel allow.
-			const float button = SDL_min((row_h - gap) / 2, (safe.w - 2 * panel_w - 4.5f * gap) / 2);
-			const float grid_x = touchButtonsRight ? safe.x + safe.w - 2 * gap - 2 * button : safe.x + gap;
-			const float grid_y = row_y + (row_h - 2 * button - gap) / 2;
-			static const int grid[2][2] = { { BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK }, { BUTTON_REAR_MODE, BUTTON_MENU } };
+			// The buttons go in two rows of two, as large as the row's
+			// height and the width beside the panel allow. The special
+			// button adds a third row above them or a third column beside
+			// them, whichever leaves the buttons larger. With a third row,
+			// the grid can be taller than the panel, so the space under
+			// the playfield limits its height.
+			const float two_rows = (row_h - gap) / 2;
+			const float size_2x2 = SDL_min(two_rows, (safe.w - 2 * panel_w - 4.5f * gap) / 2);
+			const float size_3x2 = SDL_min(size_2x2, (room - 2 * gap) / 3);
+			const float size_2x3 = SDL_min(two_rows, (safe.w - 2 * panel_w - 5.5f * gap) / 3);
+			const bool third_row = special_shown && size_3x2 >= size_2x3;
+			const bool third_column = special_shown && !third_row;
+			const int rows = 2 + third_row, columns = 2 + third_column;
+			const float button = third_row ? size_3x2 : third_column ? size_2x3 : size_2x2;
+
+			const float pitch = button + gap;
+			const float grid_x = touchButtonsRight ? safe.x + safe.w - columns * pitch : safe.x + gap;
+			const float grid_y = below + (safe.y + safe.h - below - rows * pitch + gap) / 2;
+
+			// A third column goes on the side toward the panel, so that the
+			// other four buttons stay at the edge of the screen.
+			const int block_column = third_column && touchButtonsRight;
+			const int special_column = third_column && !touchButtonsRight ? 2 : 0;
+
+			static const int block[2][2] = { { BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK }, { BUTTON_REAR_MODE, BUTTON_MENU } };
 			for (int row = 0; row < 2; ++row)
 				for (int column = 0; column < 2; ++column)
-					button_rects[grid[row][column]] = (SDL_FRect){ grid_x + column * (button + gap), grid_y + row * (button + gap), button, button };
+					button_rects[block[row][column]] = (SDL_FRect){ grid_x + (block_column + column) * pitch, grid_y + (row + third_row) * pitch, button, button };
+			button_rects[BUTTON_SPECIAL] = (SDL_FRect){ grid_x + special_column * pitch, grid_y, button, button };
 
 			buttons_overlap_picture = false;
 			return piece_count;
@@ -186,7 +226,10 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		// The menu button goes under the picture, and the others in a row
 		// along the bottom, where a thumb rests.
 		const float below = picture->y + picture->h;
-		const float row_x = touchButtonsRight ? safe.x + safe.w - (BUTTON_COUNT - 1) * (size + gap) : safe.x + gap;
+		// The number of buttons in the row. The special button is at the
+		// row's right end, so hiding it shortens the row by one button.
+		const int in_row = BUTTON_COUNT - 1 - !special_shown;
+		const float row_x = touchButtonsRight ? safe.x + safe.w - in_row * (size + gap) : safe.x + gap;
 		for (int i = 0; i < BUTTON_COUNT; ++i)
 		{
 			if (i == BUTTON_MENU)
@@ -234,9 +277,13 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 
 static void push_key(int button, bool down)
 {
+	const SDL_Scancode scancode = button_scancode(button);
+	if (scancode == SDL_SCANCODE_UNKNOWN)
+		return;
+
 	SDL_Event ev = { .type = down ? SDL_KEYDOWN : SDL_KEYUP };
 	ev.key.state = down ? SDL_PRESSED : SDL_RELEASED;
-	ev.key.keysym.scancode = button_scancode(button);
+	ev.key.keysym.scancode = scancode;
 	SDL_PushEvent(&ev);
 }
 
@@ -301,6 +348,13 @@ void ios_touch_poll(void)
 			push_key(i, false);
 		}
 	}
+}
+
+bool ios_touch_special_held(void)
+{
+	// ios_touch_poll delays this button's release as it delays a key release,
+	// so that the next tick still reads a short tap.
+	return button_shown(BUTTON_SPECIAL) && (button_held[BUTTON_SPECIAL] || key_release_waiting[BUTTON_SPECIAL]);
 }
 
 // Adds the way from where the ship has followed the finger to a new position.
@@ -564,9 +618,12 @@ static const SDL_Color *level_palette(void)
 static ButtonArt button_art(int button)
 {
 	const PlayerItems *const items = &player[0].items;
+	const ButtonArt special_art = { &spriteSheet10, special[items->special].itemgraphic, level_palette(), "SPECIAL" };
 
 	switch (button)
 	{
+	case BUTTON_SPECIAL:
+		return special_art;
 	case BUTTON_LEFT_SIDEKICK:
 		return (ButtonArt){ &shopSpriteSheet, options[items->sidekick[LEFT_SIDEKICK]].itemgraphic, shop_palette(), "LEFT" };
 	case BUTTON_RIGHT_SIDEKICK:
@@ -574,7 +631,7 @@ static ButtonArt button_art(int button)
 	case BUTTON_REAR_MODE:
 	{
 		if (modeButtonFiresSpecial())
-			return (ButtonArt){ &spriteSheet10, special[items->special].itemgraphic, level_palette(), "SPECIAL" };
+			return special_art;
 
 		const JE_byte modes = weaponPort[items->weapon[REAR_WEAPON].id].opnum;
 		const char *const caption = modes < 2 ? "MODE" : player[0].weapon_mode == 2 ? "MODE 2" : "MODE 1";
