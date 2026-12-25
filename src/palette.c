@@ -23,6 +23,10 @@
 #include "opentyr.h"
 #include "video.h"
 
+#ifdef __IPHONEOS__
+#include "replay.h"
+#endif
+
 #include <assert.h>
 
 static Uint32 rgb_to_yuv(int r, int g, int b);
@@ -133,6 +137,11 @@ void fade_palette(Palette colors, int steps, unsigned int first_color, unsigned 
 	static int diff[256][3];
 	init_step_fade_palette(diff, colors, first_color, last_color);
 	
+#ifdef __IPHONEOS__
+	if (ios_replay_restoring())
+		steps = 1;  // a replayed level isn't shown, so the fade sets its final colors in one step
+#endif
+
 	for (; steps > 0; steps--)
 	{
 		setDelay(1);
@@ -152,6 +161,11 @@ void fade_solid(SDL_Color color, int steps, unsigned int first_color, unsigned i
 	static int diff[256][3];
 	init_step_fade_solid(diff, color, first_color, last_color);
 	
+#ifdef __IPHONEOS__
+	if (ios_replay_restoring())
+		steps = 1;  // a replayed level isn't shown, so the fade sets its final colors in one step
+#endif
+
 	for (; steps > 0; steps--)
 	{
 		setDelay(1);

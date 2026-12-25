@@ -24,6 +24,10 @@
 #include "opentyr.h"
 #include "params.h"
 
+#ifdef __IPHONEOS__
+#include "replay.h"
+#endif
+
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -355,6 +359,12 @@ void multiSamplePlay(const Sint16 *samples, size_t sampleCount, Uint8 chan, Uint
 
 	if (audio_disabled || samples_disabled)
 		return;
+
+#ifdef __IPHONEOS__
+	// A replay runs its ticks without waiting, so skip their sound effects.
+	if (ios_replay_restoring())
+		return;
+#endif
 
 	SDL_LockAudioDevice(audioDevice);
 

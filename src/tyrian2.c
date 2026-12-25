@@ -51,6 +51,9 @@
 
 #ifdef __IPHONEOS__
 #include "ios.h"
+#include "replay.h"
+#else
+static bool ios_replay_restoring(void) { return false; }
 #endif
 
 #include <assert.h>
@@ -198,7 +201,7 @@ void JE_starShowVGA(void)
 {
 	interp_end_tick();
 
-	if (!playerEndLevel && !skipStarShowVGA)
+	if (!playerEndLevel && !skipStarShowVGA && !ios_replay_restoring())
 	{
 		if (smoothScroll == 0 /*&& thisPlayerNum != 2*/)
 		{
@@ -705,7 +708,7 @@ static const char *game_marker_path(void)
 
 // Writes the mark. The mark stores the answer to the Christmas prompt, so
 // that the launch that resumes the game doesn't ask again.
-static void mark_game_in_progress(void)
+void mark_game_in_progress(void)
 {
 	FILE *const marker = fopen(game_marker_path(), "w");
 	if (marker != NULL)
@@ -732,7 +735,7 @@ static bool take_game_in_progress(void)
 	return remove(game_marker_path()) == 0;
 }
 #else
-static void mark_game_in_progress(void) {}
+void mark_game_in_progress(void) {}
 static bool take_game_in_progress(void) { return false; }
 bool game_in_progress(bool *christmas) { (void)christmas; return false; }
 #endif
@@ -742,6 +745,17 @@ static void save_backup_game(void)
 {
 	if (play_demo || doNotSaveBackup || timedBattleMode)
 		return;
+
+	// A replayed level started from the existing LAST LEVEL save, so leave
+	// that save in place.
+	if (ios_replay_restoring())
+		return;
+
+#ifdef __IPHONEOS__
+	// This save replaces the save that the recorded level started from, so
+	// remove the recording.
+	ios_replay_discard();
+#endif
 
 	JE_saveGame(twoPlayerMode ? 22 : 11, "LAST LEVEL    ");
 
@@ -769,6 +783,12 @@ void JE_main(void)
 	   the loadmap function. */
 
 start_level:
+
+#ifdef __IPHONEOS__
+	// Ends a replay before the end-of-level screens, so that the app shows
+	// them and reads input.
+	ios_replay_level_over();
+#endif
 
 	mouseSetRelative(false);
 
@@ -1212,6 +1232,10 @@ start_level_first:
 	BKwrap2 = BKwrap2to = &megaData2.mainmap[1][0];
 	BKwrap3 = BKwrap3to = &megaData3.mainmap[1][0];
 
+#ifdef __IPHONEOS__
+	ios_replay_level_started();
+#endif
+
 level_loop:
 
 	//tempScreenSeg = game_screen; /* side-effect of game_screen */
@@ -1393,9 +1417,12 @@ level_loop:
 		goto start_level;
 
 	// Only iOS knows when its display refreshes (see video_wait_frame), so
-	// only it shows in-between frames, which is what the recording is for.
+	// only it shows in-between frames. interp_begin_tick starts recording the
+	// tick's drawings for those frames.
 #ifdef __IPHONEOS__
-	interp_begin_tick();
+	// The engine doesn't show a replayed tick, so skip its in-between frames.
+	if (!ios_replay_begin_tick())
+		interp_begin_tick();
 #endif
 
 	/* SMOOTHIES! */
@@ -2396,7 +2423,9 @@ draw_player_shot_loop_end:
 				goto level_loop;
 		}
 
-		if (pause_pressed || !windowHasFocus)
+		// The player can't see a level while it's being replayed, so don't
+		// pause it or open the in-game menu.
+		if ((pause_pressed || !windowHasFocus) && !ios_replay_restoring())
 		{
 			pause_pressed = false;
 
@@ -2406,7 +2435,7 @@ draw_player_shot_loop_end:
 				JE_pauseGame();
 		}
 
-		if (ingamemenu_pressed)
+		if (ingamemenu_pressed && !ios_replay_restoring())
 		{
 			ingamemenu_pressed = false;
 
@@ -2615,6 +2644,10 @@ new_game:
 
 			/* Seek Section # Mainlevel */
 			int x = 0;
+#ifdef __IPHONEOS__
+			if (ios_replay_seek_level(ep_f))
+				x = mainLevel;
+#endif
 			while (x < mainLevel)
 			{
 				read_encrypted_pascal_string(s, sizeof(s), ep_f);
@@ -2640,6 +2673,9 @@ new_game:
 				}
 
 				strcpy(s, " ");
+#ifdef __IPHONEOS__
+				const long line = ftell(ep_f);
+#endif
 				read_encrypted_pascal_string(s, sizeof(s), ep_f);
 
 				if (s[0] == ']')
@@ -2814,6 +2850,9 @@ new_game:
 						bonusLevelCurrent = (strlen(s) > 28) & (s[28] == '$');
 						normalBonusLevelCurrent = (strlen(s) > 27) & (s[27] == '$');
 						gameJustLoaded = false;
+#ifdef __IPHONEOS__
+						ios_replay_level_line(line);
+#endif
 						break;
 
 					case '@':
@@ -3502,6 +3541,22 @@ bool titleScreen(void)
 		mainLevel = section;
 		return true;
 	}
+
+#ifdef __IPHONEOS__
+	if (!game_was_in_progress)
+	{
+		// No game was in progress, so any recording is from a game that has
+		// ended.
+		ios_replay_discard();
+	}
+	else if (ios_replay_begin())
+	{
+		// A recording exists for the level that was in progress, so resume
+		// that level. The replay writes the mark again when it finishes.
+		gameLoaded = true;
+		return true;
+	}
+#endif
 
 	// Load the LAST LEVEL save, which the game also loads after the ship is lost.
 	if (game_was_in_progress && saveFiles[11 - 1].level > 0)

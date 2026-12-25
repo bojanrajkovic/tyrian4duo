@@ -25,6 +25,10 @@
 #include "varz.h"
 #include "video.h"
 
+#ifdef __IPHONEOS__
+#include "replay.h"
+#endif
+
 #include <assert.h>
 
 /*Special Background 2 and Background 3*/
@@ -68,6 +72,13 @@ void JE_darkenBackground(JE_word neat)  /* wild detail level */
 
 void blit_background_row(SDL_Surface *surface, int x, int y, Uint8 **map)
 {
+#ifdef __IPHONEOS__
+	// The engine doesn't show a replayed tick, so skip the backgrounds, which
+	// are most of a tick's drawing.
+	if (ios_replay_restoring())
+		return;
+#endif
+
 	interp_record(INTERP_OP_BG_ROW, surface, x, y, map, 0, 0, 0);
 
 	assert(surface->format->BitsPerPixel == 8);
@@ -116,6 +127,13 @@ void blit_background_row(SDL_Surface *surface, int x, int y, Uint8 **map)
 
 void blit_background_row_blend(SDL_Surface *surface, int x, int y, Uint8 **map)
 {
+#ifdef __IPHONEOS__
+	// The engine doesn't show a replayed tick, so skip the backgrounds, which
+	// are most of a tick's drawing.
+	if (ios_replay_restoring())
+		return;
+#endif
+
 	interp_record(INTERP_OP_BG_ROW_BLEND, surface, x, y, map, 0, 0, 0);
 
 	assert(surface->format->BitsPerPixel == 8);

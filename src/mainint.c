@@ -20,6 +20,7 @@
 
 #ifdef __IPHONEOS__
 #include "ios.h"
+#include "replay.h"
 #endif
 
 #include "backgrnd.h"
@@ -3869,7 +3870,7 @@ redo:
 				// a quarter of the distance and leaves it drifting. This move
 				// comes after the acceleration is worked out so that it adds
 				// no drift either.
-				if ((inputDevice == 0 || inputDevice == 2) && !play_demo)
+				if ((inputDevice == 0 || inputDevice == 2) && !play_demo && !ios_replay_restoring())
 				{
 					// This filter shows the playfield upside down.
 					const bool flipped = smoothies[9-1];
@@ -3918,6 +3919,14 @@ redo:
 		/* --- Movement Routine Ending --- */
 
 		moveOk = true;
+
+#ifdef __IPHONEOS__
+		// A replay replaces the input here. A network game replaces the other
+		// player's input at the same point, with what that player's machine
+		// sent.
+		if (playerNum_ == 1 && !play_demo)
+			ios_replay_input(this_player, *mouseX_, *mouseY_, &accelXC, &accelYC);
+#endif
 
 #ifdef WITH_NETWORK
 		if (isNetworkGame && !network_state_is_reset())

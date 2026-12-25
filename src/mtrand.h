@@ -26,4 +26,9 @@ unsigned long mt_rand(void);
 float mt_rand_1(void);
 float mt_rand_lt1(void);
 
+/* Returns a value that identifies the generator's position in its sequence.
+   For one seed, the value differs between two runs once one run has generated
+   more numbers than the other. */
+unsigned long mt_position(void);
+
 #endif /* MTRAND_H */

@@ -17,6 +17,24 @@ example, TYRIAN_START=1,3 starts the first level. In the iOS simulator:
 If the section isn't in a table, the game runs whatever the script has at that
 section, such as a shop visit that leads to the next level.
 
+The iOS app records a level's input, and replays the level from the recording
+after iOS has ended the app. To test a replay, set TYRIAN_REPLAY_STOP to a
+number of ticks along with TYRIAN_START. The app then plays the level by
+itself: the ship sweeps from side to side and fires. After that many ticks,
+the app exits as if iOS had ended it. Then launch the app again without
+TYRIAN_START. The app replays the level up to that tick, and compares the
+level's state with the hashes that the recording stores about once a second.
+It prints "replay: replayed 500 inputs" if the state matched every hash, and
+"replay: state doesn't match the recording" otherwise. For example, with 500
+ticks:
+
+    SIMCTL_CHILD_TYRIAN_START=1,3 SIMCTL_CHILD_TYRIAN_REPLAY_STOP=500 \
+        xcrun simctl launch --console-pty booted <bundle id>
+    xcrun simctl launch --console-pty booted <bundle id>
+
+If you also set TYRIAN_REPLAY_STOP on the second launch, the app keeps playing
+by itself after the replay and exits again after that many more ticks.
+
 
 Episode 1
 

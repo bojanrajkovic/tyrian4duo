@@ -92,6 +92,11 @@ unsigned long mt_rand(void)
 	return y;
 }
 
+unsigned long mt_position(void)
+{
+	return p0 ? (unsigned long)(p0 - x) * 0x9e3779b1UL ^ *p0 : 0;
+}
+
 /* generates a random number on the interval [0,1]. */
 float mt_rand_1(void)
 {

@@ -21,6 +21,8 @@ targets:
       - path: finger.c
       - path: saves.m
       - path: savesync.c
+      - path: replay.c
+      - path: replayfile.c
       - path: Assets.xcassets
       - path: ../data
         type: folder

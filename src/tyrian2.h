@@ -67,6 +67,10 @@ void networkStartScreen(void);
 #endif
 bool titleScreen(void);
 
+// Writes the file that marks a game as in progress. The title screen removes
+// that file.
+void mark_game_in_progress(void);
+
 // Returns true if iOS ended the app during a game. The next visit to the
 // title screen resumes that game. If it returns true, it also sets
 // `*christmas` to the answer that the player gave to the Christmas prompt when

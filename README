@@ -47,8 +47,19 @@ saves back. The settings files stay on the device.
 ios/savesync_test.c tests the code that decides which file replaces the other.
 Its first lines give the command to run it.
 
-When iOS ends the app during a game, the next launch opens the last shop that
-the game reached, with the ship and cash as they were when that shop opened.
+When iOS ends the app during a level, the next launch goes back to the moment
+that the app went to the background, and shows the level paused. During a
+level the app records each tick's input. The next launch replays the level
+from that input in a fraction of a second, without showing the replay. A
+recording works only in the build of the app that made it.
+The launch instead opens the last shop that the game reached when there's no
+recording, when the replayed level doesn't match the recording, or when iOS
+ended the app in a shop. The ship and cash are as they were when that shop
+opened.
+A launch that resumes a game skips the Christmas prompt and the logos.
+ios/replayfile_test.c tests the recording's file format. Its first lines give
+the command to run it. doc/levels.txt says how to test a replay in the
+simulator.
 
 The iOS app has no Graphics menu and no software scalers: the renderer enlarges
 the picture to fit the window at 4:3. It always plays at Pentium detail, so

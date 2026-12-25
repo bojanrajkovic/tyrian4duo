@@ -30,6 +30,7 @@
 
 #ifdef __IPHONEOS__
 #include "ios.h"
+#include "replay.h"
 #endif
 
 #include <stdio.h>
@@ -109,7 +110,12 @@ static int save_on_background(void *userdata, SDL_Event *event)
 	(void)userdata;
 
 	if (event->type == SDL_APP_DIDENTERBACKGROUND)
+	{
 		JE_saveConfiguration();
+		ios_replay_flush();
+	}
+	else if (event->type == SDL_APP_WILLENTERBACKGROUND)
+		ios_replay_flush();  // in this state, the user can end the app from the app switcher
 	else if (event->type == SDL_APP_DIDENTERFOREGROUND)
 		ios_saves_sync();  // another device may have saved while this app was in the background
 	return 0;
@@ -202,6 +208,13 @@ void mouseGetRelativePosition(Sint32 *const out_x, Sint32 *const out_y)
 
 void service_SDL_events(JE_boolean clear_new)
 {
+#ifdef __IPHONEOS__
+	// A replay reads its input from the recording. Polling iOS for events
+	// would take most of a replayed tick's time.
+	if (ios_replay_restoring())
+		return;
+#endif
+
 	SDL_Event ev;
 
 	if (clear_new)
