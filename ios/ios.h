@@ -83,6 +83,12 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h);
 // Draws the on-screen buttons over the frame the renderer is about to present.
 void ios_touch_draw(SDL_Renderer *renderer);
 
+// Restarts the drag from the steering finger's current position, so that the
+// ship stays where it is until the finger moves again. Call it when a level
+// resumes after the countdown that follows a pause. Otherwise the first tick
+// moves the ship by the distance that the finger moved during the countdown.
+void ios_touch_restart_drag(void);
+
 typedef enum
 {
 	IOS_HAPTIC_PICKUP,     // the ship picked something up

@@ -115,9 +115,10 @@ left in a wide window.
 An iPhone plays a haptic when the ship picks something up, takes a hit to its
 armor, or is lost. The Haptics setting in Setup turns haptics off.
 
-A level pauses when the app leaves the foreground; tap to carry on. Outside
-the title screen, the screen keyboard appears only when the game asks for a
-name, and it goes away when that dialog closes.
+A level pauses when the app leaves the foreground. When you tap, the game
+counts down from 3 and then resumes the level. Outside the title screen, the
+screen keyboard appears only when the game asks for a name, and it goes away
+when that dialog closes.
 
 The app runs in any orientation and window size. In a tall window, a level
 shows the playfield at the window's full width with the status panel under it.

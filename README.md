@@ -93,7 +93,8 @@ flowchart TD
   appears in the Files app. The game in progress stays on its own device, so
   one device never continues another device's level.
 
-A level also pauses when a call or a notification interrupts the app.
+A level also pauses when a call or a notification interrupts the app. When you
+tap, the game counts down from 3 and then resumes the level.
 
 ## What's different from upstream
 

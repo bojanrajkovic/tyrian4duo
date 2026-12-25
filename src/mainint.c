@@ -3437,6 +3437,15 @@ void JE_pauseGame(void)
 	SDL_Surface *temp_surface = VGAScreen;
 	VGAScreen = VGAScreenSeg; /* side-effect of game_screen */
 
+#ifdef __IPHONEOS__
+	// Copies the screen before drawing the pause text on it. The countdown
+	// restores this copy before it draws each number.
+	const size_t screen_size = (size_t)VGAScreenSeg->pitch * VGAScreenSeg->h;
+	Uint8 *const unpaused_screen = superPause ? NULL : malloc(screen_size);
+	if (unpaused_screen != NULL)
+		memcpy(unpaused_screen, VGAScreenSeg->pixels, screen_size);
+#endif
+
 	//tempScreenSeg = VGAScreenSeg; // sega000
 	if (!superPause)
 	{
@@ -3528,6 +3537,44 @@ void JE_pauseGame(void)
 			network_check();
 			SDL_Delay(16);
 		}
+	}
+#endif
+
+#ifdef __IPHONEOS__
+	// Counts down from 3 before the level resumes. The countdown shows the
+	// level's own layout and buttons, so the player can find the ship and put
+	// a finger down. If the app leaves the foreground again, the countdown
+	// ends early and the level loop starts another pause.
+	if (unpaused_screen != NULL)
+	{
+		enum { COUNT_MS = 600 };
+
+		mouseSetRelative(true);
+
+		for (int count = 3; count > 0 && windowHasFocus; --count)
+		{
+			// The large font lacks digits, so the countdown draws the number in
+			// the normal font. 132 is the x coordinate of the playfield's middle.
+			const char text[] = { (char)('0' + count), '\0' };
+			memcpy(VGAScreenSeg->pixels, unpaused_screen, screen_size);
+			JE_dString(VGAScreenSeg, 132 - JE_textWidth("READY", FONT_SHAPES) / 2, 84, "READY", FONT_SHAPES);
+			draw_font_hv_shadow(VGAScreenSeg, 132, 104, text, normal_font, centered, 15, 2, false, 2);
+
+			const Uint32 until = SDL_GetTicks() + COUNT_MS;
+			while (windowHasFocus && !SDL_TICKS_PASSED(SDL_GetTicks(), until))
+			{
+				setDelay(2);
+				JE_showVGA();
+				service_SDL_events(true);
+				wait_delay();
+			}
+		}
+
+		memcpy(VGAScreenSeg->pixels, unpaused_screen, screen_size);
+		free(unpaused_screen);
+
+		// The finger may have moved during the countdown.
+		ios_touch_restart_drag();
 	}
 #endif
 

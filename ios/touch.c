@@ -532,6 +532,21 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 	++drag_takes;
 }
 
+void ios_touch_restart_drag(void)
+{
+	int output_w, output_h;
+	float x, y;
+
+	pending_x = pending_y = 0;
+
+	if (dragging && finger_position(drag_finger, CACurrentMediaTime(), &x, &y) &&
+	    SDL_GetRendererOutputSize(SDL_GetRenderer(main_window), &output_w, &output_h) == 0)
+	{
+		drag_x = x * output_w;
+		drag_y = y * output_h;
+	}
+}
+
 void ios_touch_lead(float back, float *lead_x, float *lead_y)
 {
 	*lead_x = *lead_y = 0;
