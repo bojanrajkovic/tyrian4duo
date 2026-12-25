@@ -3771,6 +3771,7 @@ redo:
 				}
 
 				/* joystick input */
+				detect_joysticks();
 				if ((inputDevice == 0 || inputDevice >= 3) && joysticks > 0)
 				{
 					int j = inputDevice  == 0 ? 0 : inputDevice - 3;

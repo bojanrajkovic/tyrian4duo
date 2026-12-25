@@ -115,6 +115,23 @@ left in a wide window.
 An iPhone plays a haptic when the ship picks something up, takes a hit to its
 armor, or is lost. The Haptics setting in Setup turns haptics off.
 
+== Game Controllers (iOS) ======================================================
+
+A game controller works in the menus and in a level as soon as it connects.
+Touch controls keep working while a controller is connected. Each action uses
+the same button on every controller, so the table lists each button by its
+position:
+
+left stick, d-pad             -- move the ship, or the selection in a menu
+bottom button, right trigger  -- fire; each new press also fires the special
+                                 weapon. In a menu, confirm.
+right button                  -- change the rear weapon's mode. In a menu, go
+                                 back.
+left button, left shoulder    -- fire the left sidekick
+top button, right shoulder    -- fire the right sidekick
+Menu, Options, or +           -- in-game menu
+View, Create, or -            -- pause
+
 A level pauses when the app leaves the foreground. When you tap, the game
 counts down from 3 and then resumes the level. Outside the title screen, the
 screen keyboard appears only when the game asks for a name, and it goes away

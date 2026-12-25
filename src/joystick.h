@@ -76,6 +76,13 @@ extern Joystick *joystick;
 int joystick_axis_reduce(int j, int value);
 bool joystick_analog_angle(int j, float *angle);
 
+// On iOS, opens the controllers that have connected since the last call and
+// closes those that have disconnected. A change can move every joystick to a
+// different index in `joystick`. The desktop game stores a joystick's index in
+// its joystick settings and its saved games, so on desktop this function does
+// nothing and the game uses the joysticks it found at startup.
+void detect_joysticks(void);
+
 void poll_joystick(int j);
 void poll_joysticks(void);
 

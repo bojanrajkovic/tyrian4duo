@@ -38,6 +38,9 @@ int check_assigned(SDL_Joystick *joystick_handle, const Joystick_assignment assi
 const char *assignment_to_code(const Joystick_assignment *assignment);
 void code_to_assignment(Joystick_assignment *assignment, const char *buffer);
 
+static void open_joysticks(void);
+static void close_joysticks(void);
+
 int joystick_repeat_delay = 300; // milliseconds, repeat delay for buttons
 bool joydown = false;            // any joystick buttons down, updated by poll_joysticks()
 bool ignore_joystick = false;
@@ -108,6 +111,32 @@ int check_assigned(SDL_Joystick *joystick_handle, const Joystick_assignment assi
 {
 	int result = 0;
 	
+#ifdef __IPHONEOS__
+	// On iOS every joystick is a game controller that SDL has a layout for.
+	// The same control has a different raw button or axis number on each
+	// controller. So an assignment stores an SDL_GameControllerAxis or an
+	// SDL_GameControllerButton, and SDL maps it to the controller's raw number.
+	SDL_GameController *const controller = SDL_GameControllerFromInstanceID(SDL_JoystickInstanceID(joystick_handle));
+
+	for (int i = 0; i < 2; i++)
+	{
+		int temp = 0;
+
+		if (assignment[i].type == AXIS)
+		{
+			temp = SDL_GameControllerGetAxis(controller, assignment[i].num);
+			if (assignment[i].negative_axis)
+				temp = -temp;
+		}
+		else if (assignment[i].type == BUTTON)
+		{
+			temp = SDL_GameControllerGetButton(controller, assignment[i].num) ? joystick_analog_max : 0;
+		}
+
+		if (temp > result)
+			result = temp;
+	}
+#else
 	for (int i = 0; i < 2; i++)
 	{
 		int temp = 0;
@@ -148,6 +177,7 @@ int check_assigned(SDL_Joystick *joystick_handle, const Joystick_assignment assi
 		if (temp > result)
 			result = temp;
 	}
+#endif
 	
 	return result;
 }
@@ -207,6 +237,8 @@ void poll_joystick(int j)
 // updates all joystick states
 void poll_joysticks(void)
 {
+	detect_joysticks();
+
 	joydown = false;
 	
 	for (int j = 0; j < joysticks; j++)
@@ -262,7 +294,19 @@ void init_joysticks(void)
 	if (ignore_joystick)
 		return;
 	
-	if (SDL_InitSubSystem(SDL_INIT_JOYSTICK))
+#ifdef __IPHONEOS__
+	// With this hint set to 0, SDL_CONTROLLER_BUTTON_A is the bottom face
+	// button on every controller. A Nintendo controller labels that button B.
+	SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
+
+	// The game controller subsystem loads each controller's layout.
+	// check_assigned uses the layout to read a control.
+	const Uint32 subsystems = SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER;
+#else
+	const Uint32 subsystems = SDL_INIT_JOYSTICK;
+#endif
+
+	if (SDL_InitSubSystem(subsystems))
 	{
 		fprintf(stderr, "warning: failed to initialize joystick system: %s\n", SDL_GetError());
 		ignore_joystick = true;
@@ -271,6 +315,12 @@ void init_joysticks(void)
 	
 	SDL_JoystickEventState(SDL_IGNORE);
 	
+	open_joysticks();
+}
+
+// opens every joystick that SDL lists and loads its assignments
+static void open_joysticks(void)
+{
 	joysticks = SDL_NumJoysticks();
 	joystick = malloc(joysticks * sizeof(*joystick));
 	
@@ -278,7 +328,16 @@ void init_joysticks(void)
 	{
 		memset(&joystick[j], 0, sizeof(*joystick));
 		
+#ifdef __IPHONEOS__
+		// check_assigned reads the joystick with SDL's game controller
+		// functions, which work only on an open controller. The controller
+		// owns the joystick that SDL_GameControllerGetJoystick returns, so
+		// close_joysticks closes only the controller.
+		SDL_GameController *const controller = SDL_GameControllerOpen(j);
+		joystick[j].handle = controller != NULL ? SDL_GameControllerGetJoystick(controller) : NULL;
+#else
 		joystick[j].handle = SDL_JoystickOpen(j);
+#endif
 		if (joystick[j].handle != NULL)
 		{
 			printf("joystick detected: %s ", SDL_JoystickName(joystick[j].handle));
@@ -287,8 +346,14 @@ void init_joysticks(void)
 			       SDL_JoystickNumButtons(joystick[j].handle),
 			       SDL_JoystickNumHats(joystick[j].handle));
 			
+#ifdef __IPHONEOS__
+			// The iOS app hides the joystick settings menu, so every controller
+			// uses the default assignments.
+			reset_joystick_assignments(j);
+#else
 			if (!load_joystick_assignments(&opentyrian_config, j))
 				reset_joystick_assignments(j);
+#endif
 		}
 	}
 	
@@ -302,24 +367,84 @@ void deinit_joysticks(void)
 	if (ignore_joystick)
 		return;
 	
+	close_joysticks();
+	
+	SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
+}
+
+// closes every open joystick; on desktop, saves each joystick's assignments first
+static void close_joysticks(void)
+{
 	for (int j = 0; j < joysticks; j++)
 	{
 		if (joystick[j].handle != NULL)
 		{
+#ifdef __IPHONEOS__
+			SDL_GameControllerClose(SDL_GameControllerFromInstanceID(SDL_JoystickInstanceID(joystick[j].handle)));
+#else
 			save_joystick_assignments(&opentyrian_config, j);
 			SDL_JoystickClose(joystick[j].handle);
+#endif
 		}
 	}
 	
 	free(joystick);
-	
-	SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
+	joystick = NULL;
+	joysticks = 0;
+}
+
+void detect_joysticks(void)
+{
+#ifdef __IPHONEOS__
+	if (ignore_joystick)
+		return;
+
+	bool changed = SDL_NumJoysticks() != joysticks;
+	for (int j = 0; j < joysticks && !changed; j++)
+		changed = joystick[j].handle != NULL && !SDL_JoystickGetAttached(joystick[j].handle);
+
+	if (changed)
+	{
+		close_joysticks();
+		open_joysticks();
+	}
+#endif
 }
 
 void reset_joystick_assignments(int j)
 {
 	assert(j < joysticks);
 	
+#ifdef __IPHONEOS__
+	// On iOS each assignment is an SDL_GameControllerAxis or an
+	// SDL_GameControllerButton; see check_assigned.
+	//
+	//   left stick, d-pad             move
+	//   bottom button, right trigger  fire
+	//   right button                  change the rear weapon's mode
+	//   left button, left shoulder    left sidekick
+	//   top button, right shoulder    right sidekick
+	//   start                         in-game menu
+	//   back                          pause
+	static const Joystick_assignment layout[COUNTOF(joystick[j].assignment)][2] = {
+		{ { AXIS, SDL_CONTROLLER_AXIS_LEFTY, .negative_axis = true }, { BUTTON, SDL_CONTROLLER_BUTTON_DPAD_UP } },
+		{ { AXIS, SDL_CONTROLLER_AXIS_LEFTX }, { BUTTON, SDL_CONTROLLER_BUTTON_DPAD_RIGHT } },
+		{ { AXIS, SDL_CONTROLLER_AXIS_LEFTY }, { BUTTON, SDL_CONTROLLER_BUTTON_DPAD_DOWN } },
+		{ { AXIS, SDL_CONTROLLER_AXIS_LEFTX, .negative_axis = true }, { BUTTON, SDL_CONTROLLER_BUTTON_DPAD_LEFT } },
+		{ { BUTTON, SDL_CONTROLLER_BUTTON_A }, { AXIS, SDL_CONTROLLER_AXIS_TRIGGERRIGHT } },
+		{ { BUTTON, SDL_CONTROLLER_BUTTON_B } },
+		{ { BUTTON, SDL_CONTROLLER_BUTTON_X }, { BUTTON, SDL_CONTROLLER_BUTTON_LEFTSHOULDER } },
+		{ { BUTTON, SDL_CONTROLLER_BUTTON_Y }, { BUTTON, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER } },
+		{ { BUTTON, SDL_CONTROLLER_BUTTON_START } },
+		{ { BUTTON, SDL_CONTROLLER_BUTTON_BACK } },
+	};
+	memcpy(joystick[j].assignment, layout, sizeof(layout));
+
+	// Analog mode scales the ship's speed by how far the player pushes the stick.
+	joystick[j].analog = true;
+	joystick[j].sensitivity = 5;
+	joystick[j].threshold = 5;
+#else
 	// defaults: first 2 axes, first hat, first 6 buttons
 	for (uint a = 0; a < COUNTOF(joystick[j].assignment); a++)
 	{
@@ -357,6 +482,7 @@ void reset_joystick_assignments(int j)
 	joystick[j].analog = false;
 	joystick[j].sensitivity = 5;
 	joystick[j].threshold = 5;
+#endif
 }
 
 static const char* const assignment_names[] =
