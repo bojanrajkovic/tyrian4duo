@@ -639,10 +639,18 @@ static ButtonArt button_art(int button)
 	{
 	case BUTTON_SPECIAL:
 		return special_art;
+	// Item 0 of each kind is "None". The game data assigns it a graphic that
+	// isn't an icon, so a button for an empty slot shows only its caption.
 	case BUTTON_LEFT_SIDEKICK:
-		return (ButtonArt){ &shopSpriteSheet, options[items->sidekick[LEFT_SIDEKICK]].itemgraphic, shop_palette(), "LEFT" };
+	{
+		const JE_byte item = items->sidekick[LEFT_SIDEKICK];
+		return (ButtonArt){ &shopSpriteSheet, item ? options[item].itemgraphic : 0, shop_palette(), "LEFT" };
+	}
 	case BUTTON_RIGHT_SIDEKICK:
-		return (ButtonArt){ &shopSpriteSheet, options[items->sidekick[RIGHT_SIDEKICK]].itemgraphic, shop_palette(), "RIGHT" };
+	{
+		const JE_byte item = items->sidekick[RIGHT_SIDEKICK];
+		return (ButtonArt){ &shopSpriteSheet, item ? options[item].itemgraphic : 0, shop_palette(), "RIGHT" };
+	}
 	case BUTTON_REAR_MODE:
 	{
 		if (modeButtonFiresSpecial())
@@ -650,7 +658,8 @@ static ButtonArt button_art(int button)
 
 		const JE_byte modes = weaponPort[items->weapon[REAR_WEAPON].id].opnum;
 		const char *const caption = modes < 2 ? "MODE" : player[0].weapon_mode == 2 ? "MODE 2" : "MODE 1";
-		return (ButtonArt){ &shopSpriteSheet, weaponPort[items->weapon[REAR_WEAPON].id].itemgraphic, shop_palette(), caption };
+		const JE_byte item = items->weapon[REAR_WEAPON].id;
+		return (ButtonArt){ &shopSpriteSheet, item ? weaponPort[item].itemgraphic : 0, shop_palette(), caption };
 	}
 	default:
 		return (ButtonArt){ NULL, 0, NULL, "MENU" };
