@@ -266,11 +266,13 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		if (touchButtonsRight)
 			stack_x = beside ? output_w - x - size : picture->x + picture->w * playfield_src.w / 320.f - gap - size;
 
-		// Over the picture, the stack ends above the bar that runs under
-		// the playfield, which starts 184 rows down.
+		// Each button has a gap under it, so the lowest button ends one gap
+		// above `bottom`. Over the picture, the lowest button ends half a
+		// gap above row 184 of the game's screen, where the bar under the
+		// playfield starts.
 		float bottom = safe.y + safe.h;
 		if (!beside)
-			bottom = SDL_min(bottom, picture->y + picture->h * 184 / 200.f - gap / 2);
+			bottom = SDL_min(bottom, picture->y + picture->h * 184 / 200.f - gap / 2) + gap;
 
 		for (int i = 0; i < BUTTON_COUNT; ++i)
 		{
