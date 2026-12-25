@@ -2257,6 +2257,18 @@ draw_player_shot_loop_end:
 
 				multiSamplePlay(soundSamples[temp-1], soundSampleCount[temp-1], temp2, temp3);
 
+#ifdef __IPHONEOS__
+				// The game queues the sounds for pickups and for hits to the ship
+				// on channel 7.
+				if (temp2 == 7)
+				{
+					if (temp == S_HULL_HIT)
+						ios_haptic(IOS_HAPTIC_HULL_HIT);
+					else if (temp == S_POWERUP || temp == S_ITEM)
+						ios_haptic(IOS_HAPTIC_PICKUP);
+				}
+#endif
+
 				soundQueue[temp2] = S_NONE;
 			}
 		}

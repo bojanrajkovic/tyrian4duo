@@ -24,6 +24,8 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   shows the special weapon. The SPECIAL button appears only when the ship has
   a special weapon.
 - **Either thumb.** A setting puts the buttons on the left or the right.
+- **Haptics.** An iPhone plays a haptic when the ship picks something up,
+  takes a hit to its armor, or is lost. A setting turns haptics off.
 - **Any shape of screen.** In a wide window the playfield fills the height,
   and the buttons sit in a column at the picture's left or right edge. In a
   tall window the playfield fills the width, and the status panel and buttons

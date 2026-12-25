@@ -202,6 +202,7 @@ JE_boolean pentiumMode;
 /* Savegame files */
 JE_byte    gameSpeed;
 bool       touchButtonsRight;
+bool       hapticsEnabled = true;
 JE_byte    processorType;  /* 1=386 2=486 3=Pentium Hyper */
 
 JE_SaveFilesType saveFiles; /*array[1..saveLevelnum] of savefiletype;*/
@@ -275,6 +276,7 @@ bool load_opentyrian_config(void)
 		const char *side;
 		if (config_get_string_option(section, "buttons", &side))
 			touchButtonsRight = strcmp(side, "right") == 0;
+		config_get_bool_option(section, "haptics", &hapticsEnabled);
 	}
 #endif
 
@@ -351,6 +353,7 @@ bool save_opentyrian_config(void)
 		exit(EXIT_FAILURE);  // out of memory
 
 	config_set_string_option(section, "buttons", touchButtonsRight ? "right" : "left");
+	config_set_bool_option(section, "haptics", hapticsEnabled, NO_YES);
 #endif
 
 	FILE *file = dir_fopen(get_user_directory(), "opentyrian.cfg", "w");

@@ -83,4 +83,16 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h);
 // Draws the on-screen buttons over the frame the renderer is about to present.
 void ios_touch_draw(SDL_Renderer *renderer);
 
+typedef enum
+{
+	IOS_HAPTIC_PICKUP,     // the ship picked something up
+	IOS_HAPTIC_HULL_HIT,   // a hit got through the shield and reduced the armor
+	IOS_HAPTIC_SHIP_LOST,  // a hit destroyed the ship
+} IosHaptic;
+
+// Plays the haptic for an event in a level when the Haptics setting is on. It
+// returns early in a demo and while the app replays a level. iOS ignores the
+// call on a device without a haptic engine.
+void ios_haptic(IosHaptic haptic);
+
 #endif // IOS_H

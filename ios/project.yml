@@ -19,6 +19,7 @@ targets:
       - path: scene.m
       - path: touch.c
       - path: finger.c
+      - path: haptics.m
       - path: saves.m
       - path: savesync.c
       - path: replay.c

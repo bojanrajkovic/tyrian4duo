@@ -112,6 +112,9 @@ Setup has a Buttons setting that puts the buttons shown in a level on the left
 or the right, for steering with either thumb. The MENU button stays at the top
 left in a wide window.
 
+An iPhone plays a haptic when the ship picks something up, takes a hit to its
+armor, or is lost. The Haptics setting in Setup turns haptics off.
+
 A level pauses when the app leaves the foreground; tap to carry on. Outside
 the title screen, the screen keyboard appears only when the game asks for a
 name, and it goes away when that dialog closes.

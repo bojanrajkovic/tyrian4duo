@@ -185,6 +185,10 @@ extern JE_byte gameSpeed;
 // steers with the left thumb.
 extern bool touchButtonsRight;
 
+// On iOS, whether the device plays a haptic when the ship picks something up,
+// takes a hit to its armor, or is lost.
+extern bool hapticsEnabled;
+
 // The game speeds run from 1, the slowest, to 5. Normal is 4. The fastest is
 // too fast to play by touch, so the iOS app doesn't offer it.
 #ifdef __IPHONEOS__

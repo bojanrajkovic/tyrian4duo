@@ -113,6 +113,7 @@ void setupMenu(void)
 		MENU_ITEM_MUSIC_VOLUME,
 		MENU_ITEM_SOUND_VOLUME,
 		MENU_ITEM_TOUCH_BUTTONS,
+		MENU_ITEM_HAPTICS,
 	} MenuItemId;
 
 	typedef enum
@@ -149,6 +150,7 @@ void setupMenu(void)
 				{ MENU_ITEM_JUKEBOX, "Jukebox", "Listen to the music of Tyrian." },
 #ifdef __IPHONEOS__
 				{ MENU_ITEM_TOUCH_BUTTONS, "Buttons:", "Put the in-level buttons on the left or the right." },
+				{ MENU_ITEM_HAPTICS, "Haptics:", "Feel pickups, armor hits, and the loss of your ship." },
 #endif
 				// { MENU_ITEM_DESTRUCT, "Destruct", "Play a bonus mini-game." },
 				{ MENU_ITEM_DONE, "Done", "Return to the main menu." },
@@ -271,6 +273,10 @@ void setupMenu(void)
 				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, touchButtonsRight ? "Right" : "Left", normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
 				break;
 
+			case MENU_ITEM_HAPTICS:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, hapticsEnabled ? "On" : "Off", normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
 			case MENU_ITEM_MUSIC_VOLUME:
 				JE_barDrawShadow(VGAScreen, xMenuItemValue, y, 1, music_disabled ? 170 : 174, (tyrMusicVolume + 4) / 8, 2, 10);
 				JE_rectangle(VGAScreen, xMenuItemValue - 2, y - 2, xMenuItemValue + 96, y + 11, 242);
@@ -387,6 +393,7 @@ void setupMenu(void)
 									case MENU_ITEM_SCALER:
 									case MENU_ITEM_SCALING_MODE:
 									case MENU_ITEM_TOUCH_BUTTONS:
+									case MENU_ITEM_HAPTICS:
 									{
 										action = true;
 										break;
@@ -545,6 +552,13 @@ void setupMenu(void)
 					JE_playSampleNum(S_SELECT);
 
 					touchButtonsRight = !touchButtonsRight;
+					break;
+				}
+				case MENU_ITEM_HAPTICS:
+				{
+					JE_playSampleNum(S_SELECT);
+
+					hapticsEnabled = !hapticsEnabled;
 					break;
 				}
 				case MENU_ITEM_SOUND:

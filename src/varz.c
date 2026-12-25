@@ -37,6 +37,10 @@
 #include "vga256d.h"
 #include "video.h"
 
+#ifdef __IPHONEOS__
+#include "ios.h"
+#endif
+
 JE_integer tempDat, tempDat2, tempDat3;
 
 const JE_byte SANextShip[SA + 2] /* [0..SA + 1] */ = { 3, 8, 6, 2, 5, 1, 4, 10, 9, 7, 3 };
@@ -1093,6 +1097,9 @@ JE_byte JE_playerDamage(JE_byte temp,
 					levelEnd = 40;
 					tempVolume = tyrMusicVolume;
 					soundQueue[1] = S_EXPLOSION_22;
+#ifdef __IPHONEOS__
+					ios_haptic(IOS_HAPTIC_SHIP_LOST);
+#endif
 				}
 			}
 			else
