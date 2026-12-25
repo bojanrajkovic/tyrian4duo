@@ -1,10 +1,11 @@
 // Syncs the save file with a copy in the app's iCloud Drive folder.
 //
-// The game reads and writes the local file, Documents/tyrian.sav, which
-// contains every save slot and the high scores. The remote file is a copy
-// named tyrian.sav in the app's iCloud Drive folder. The Files app and a Mac
-// show that folder, and iCloud syncs the remote file between devices.
-// savesync.c decides which file replaces the other.
+// The game reads and writes the local file, which contains every save slot
+// and the high scores. The local file is tyrian.sav in the folder that
+// get_user_directory returns, and the remote file is a copy named tyrian.sav
+// in the app's iCloud Drive folder. The Files app and a Mac show that folder,
+// and iCloud syncs the remote file between devices. savesync.c decides which
+// file replaces the other.
 //
 // The LAST LEVEL saves in the remote file are empty. A LAST LEVEL save is the
 // game in progress on one device, and a device that loaded another device's
@@ -55,11 +56,16 @@ static NSURL *remote_url(void)
 // and remote files had when they last agreed.
 static NSURL *base_url(void)
 {
+#if TARGET_OS_TV
+	// tvOS doesn't let an app write to Application Support.
+	NSURL *const folder = [NSURL fileURLWithPath:@(get_user_directory()) isDirectory:YES];
+#else
 	NSURL *const folder = [NSFileManager.defaultManager URLForDirectory:NSApplicationSupportDirectory
 	                                                           inDomain:NSUserDomainMask
 	                                                  appropriateForURL:nil
 	                                                             create:YES
 	                                                              error:NULL];
+#endif
 	return [folder URLByAppendingPathComponent:@"tyrian.sav.synced"];
 }
 

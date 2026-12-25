@@ -34,7 +34,12 @@ Documents folder.
 
 The OpenTyrian2000TV scheme builds the same game for Apple TV. The tvOS app
 uses the same bundle ID as the iOS app, so both share one App Store Connect
-record and one iCloud Drive folder.
+record and one iCloud Drive folder. The tvOS app keeps saved games and
+settings in its Library/Caches folder, which tvOS can empty when the Apple TV
+runs low on space. The app then restores the named saves and the high scores
+from iCloud Drive. The settings and the LAST LEVEL save exist only on the
+device, so the settings return to their defaults and the LAST LEVEL save is
+lost.
 
 To run on a device, set DEVELOPMENT_TEAM in ios/project.yml to your own team
 and run xcodegen again. The app has the iCloud capability, so Xcode needs an

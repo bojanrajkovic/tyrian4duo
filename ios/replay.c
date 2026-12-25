@@ -84,9 +84,14 @@ static const char *path(void)
 	static char path[1024];
 	if (path[0] == '\0')
 	{
+#ifdef __TVOS__
+		// tvOS doesn't let an app write to Application Support.
+		strlcpy(path, get_user_directory(), sizeof(path));
+#else
 		// The app's private folder. iOS creates Library but not this folder.
 		snprintf(path, sizeof(path), "%s/Library/Application Support", getenv("HOME"));
 		mkdir(path, 0700);
+#endif
 		strlcat(path, "/level-replay", sizeof(path));
 	}
 	return path;

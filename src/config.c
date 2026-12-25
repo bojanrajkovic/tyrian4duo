@@ -796,7 +796,11 @@ const char *get_user_directory(void)
 	
 	if (strlen(user_dir) == 0)
 	{
-#ifdef __IPHONEOS__
+#if defined(__TVOS__)
+		// An app on tvOS can write only to Library/Caches and tmp, and tvOS
+		// can delete the files in both folders while the app isn't running.
+		snprintf(user_dir, sizeof(user_dir), "%s/Library/Caches", getenv("HOME"));
+#elif defined(__IPHONEOS__)
 		// The app sandbox has no ~/.config; Documents always exists.
 		snprintf(user_dir, sizeof(user_dir), "%s/Documents", getenv("HOME"));
 #elif !defined(TARGET_WIN32)
