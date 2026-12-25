@@ -427,12 +427,13 @@ static void calc_dst_render_rect(SDL_Surface *const src_surface, SDL_Rect *const
 }
 
 #ifdef __IPHONEOS__
-// Copies the output texture to one that's `factor` times its size, without
-// smoothing, and returns that one for the renderer to scale to the window with
-// smoothing. Scaled straight to a window that isn't a whole number of times
-// its size, the picture has pixels of uneven sizes without smoothing and is
-// blurred with it.
-static SDL_Texture *enlarge_texture(SDL_Texture *texture, int factor)
+// Copies the output texture, without smoothing, to an enlarged texture that's
+// `factor_x` times as wide and `factor_y` times as tall. Returns the enlarged
+// texture, which the renderer then scales to the window with smoothing. A
+// picture scaled straight to a window that isn't a whole multiple of its size
+// has uneven pixels without smoothing and blurred pixels with smoothing. The
+// factors differ at 4:3, where the game's pixels are taller than they are wide.
+static SDL_Texture *enlarge_texture(SDL_Texture *texture, int factor_x, int factor_y)
 {
 	Uint32 format;
 	int w, h, enlarged_w = 0, enlarged_h = 0;
@@ -440,15 +441,15 @@ static SDL_Texture *enlarge_texture(SDL_Texture *texture, int factor)
 	if (enlarged_texture != NULL)
 		SDL_QueryTexture(enlarged_texture, NULL, NULL, &enlarged_w, &enlarged_h);
 
-	if (enlarged_w != w * factor || enlarged_h != h * factor)
+	if (enlarged_w != w * factor_x || enlarged_h != h * factor_y)
 	{
 		if (enlarged_texture != NULL)
 			SDL_DestroyTexture(enlarged_texture);
 
-		enlarged_texture = SDL_CreateTexture(main_window_renderer, format, SDL_TEXTUREACCESS_TARGET, w * factor, h * factor);
+		enlarged_texture = SDL_CreateTexture(main_window_renderer, format, SDL_TEXTUREACCESS_TARGET, w * factor_x, h * factor_y);
 		if (enlarged_texture == NULL)
 		{
-			fprintf(stderr, "warning: failed to create a %dx%d texture: %s\n", w * factor, h * factor, SDL_GetError());
+			fprintf(stderr, "warning: failed to create a %dx%d texture: %s\n", w * factor_x, h * factor_y, SDL_GetError());
 			return texture;
 		}
 		SDL_SetTextureScaleMode(enlarged_texture, SDL_ScaleModeLinear);
@@ -486,10 +487,13 @@ static void scale_and_flip(SDL_Surface *src_surface)
 	SDL_GetRendererOutputSize(main_window_renderer, &win_w, &win_h);
 	piece_count = ios_layout(pieces, win_w, win_h);
 
-	float largest = 1;
+	float largest_x = 1, largest_y = 1;
 	for (int i = 0; i < piece_count; ++i)
-		largest = MAX(largest, (float)pieces[i].dst.w * src_surface->w / (pieces[i].src.w * texture_w));
-	texture = enlarge_texture(texture, (int)ceilf(largest));
+	{
+		largest_x = MAX(largest_x, (float)pieces[i].dst.w * src_surface->w / (pieces[i].src.w * texture_w));
+		largest_y = MAX(largest_y, (float)pieces[i].dst.h * src_surface->h / (pieces[i].src.h * texture_h));
+	}
+	texture = enlarge_texture(texture, (int)ceilf(largest_x), (int)ceilf(largest_y));
 #endif
 
 	// Clear the window and blit the output texture to it
