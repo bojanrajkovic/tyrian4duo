@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- upload.sh passes these options to xcodebuild -exportArchive. -->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>destination</key>
+	<string>upload</string>
+	<!-- Marks the build for internal testing. Only members of the developer's
+	     App Store Connect team can install it from TestFlight, and it can't be
+	     submitted to App Review. -->
+	<key>testFlightInternalTestingOnly</key>
+	<true/>
+</dict>
+</plist>

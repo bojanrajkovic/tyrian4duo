@@ -36,6 +36,13 @@ To run on a device, set DEVELOPMENT_TEAM in ios/project.yml to your own team
 and run xcodegen again. The app has the iCloud capability, so Xcode needs an
 account for that team in its Accounts settings to sign it.
 
+ios/upload.sh uploads a build to App Store Connect so that TestFlight can
+install it. It needs an app record in App Store Connect for the app's bundle
+ID, and the account in Xcode's Accounts settings must have permission to
+upload builds for the team. ios/ExportOptions.plist marks the build for
+internal testing, so only members of your App Store Connect team can install
+it.
+
 With iCloud Drive on, the app keeps a copy of the save file, tyrian.sav, in an
 OpenTyrian2000 folder in iCloud Drive. The Files app and a Mac show that
 folder, and the desktop game can read the file. When another device changes

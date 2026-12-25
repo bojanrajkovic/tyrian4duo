@@ -80,6 +80,12 @@ targets:
       properties:
         CFBundleDisplayName: OpenTyrian2000
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Tells App Store Connect that the app doesn't use encryption that
+        # export rules cover. Without this key, App Store Connect asks that
+        # question about every uploaded build. The game never opens a network
+        # connection, and it scrambles its save file by XOR with a fixed key
+        # that's in the source code.
+        ITSAppUsesNonExemptEncryption: false
         # Shows the app's iCloud Drive folder in the Files app and on a Mac.
         # The system reads this only when CURRENT_PROJECT_VERSION increases.
         NSUbiquitousContainers:
