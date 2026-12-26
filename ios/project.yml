@@ -120,6 +120,11 @@ targets:
         # scene.m's UIApplication subclass, which tells SDL the interface's
         # orientation.
         NSPrincipalClass: TyrianApplication
+        # These two entries declare the app a game, so that iOS turns on Game
+        # Mode while the app is open. Game Mode reduces background activity
+        # and polls Bluetooth controllers more often.
+        LSApplicationCategoryType: public.app-category.action-games
+        GCSupportsGameMode: true
         # Lets an iPhone with a 120 Hz display refresh faster than 60 Hz.
         CADisableMinimumFrameDurationOnPhone: true
         # The picture is laid out again for any window size, so every
