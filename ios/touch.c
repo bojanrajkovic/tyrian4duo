@@ -38,10 +38,16 @@ enum
 	BUTTON_REAR_MODE,
 	BUTTON_RIGHT_SIDEKICK,
 	BUTTON_LEFT_SIDEKICK,
+	BUTTON_FIRE,
 	BUTTON_COUNT,
 };
 
 static bool button_held[BUTTON_COUNT];
+
+// A tap on the fire button turns the main weapons off or on. While they're
+// off, the steering finger moves the ship without firing, so the generator's
+// power goes to the shield.
+static bool fire_on = true;
 
 // Buttons that may cover the picture are drawn so that it shows through them.
 // The others are drawn in the colors of the game's status panel.
@@ -75,12 +81,16 @@ enum { MAX_DRAG = 12 };
 // Returns the key that a button presses. The game has no key that fires only
 // the special weapon, so this function returns SDL_SCANCODE_UNKNOWN for the
 // special button, and push_button_key skips it. A level reads that button once a
-// tick with ios_touch_special_held instead.
+// tick with ios_touch_special_held instead. This function also returns
+// SDL_SCANCODE_UNKNOWN for the fire button, which turns the main weapons off or
+// on. A level reads whether the weapons are on once a tick with
+// ios_touch_fire_on.
 static SDL_Scancode button_scancode(int button)
 {
 	switch (button)
 	{
-	case BUTTON_SPECIAL:        return SDL_SCANCODE_UNKNOWN;
+	case BUTTON_SPECIAL:
+	case BUTTON_FIRE:           return SDL_SCANCODE_UNKNOWN;
 	case BUTTON_REAR_MODE:      return keySettings[KEY_SETTING_CHANGE_FIRE];
 	case BUTTON_LEFT_SIDEKICK:  return keySettings[KEY_SETTING_LEFT_SIDEKICK];
 	case BUTTON_RIGHT_SIDEKICK: return keySettings[KEY_SETTING_RIGHT_SIDEKICK];
@@ -156,6 +166,16 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 	}
 
 	const float size = 64 * scale, gap = 12 * scale;
+
+	// The level's buttons, in the order that the layout places them in a row or
+	// a column. When the special button is shown, it's fourth and the fire
+	// button is fifth. Otherwise the fire button is fourth, and BUTTON_COUNT
+	// marks the empty fifth place.
+	const int order[5] = {
+		BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK, BUTTON_REAR_MODE,
+		special_shown ? BUTTON_SPECIAL : BUTTON_FIRE, special_shown ? BUTTON_FIRE : BUTTON_COUNT,
+	};
+	const int *const extra = &order[3];  // the fourth and fifth places, for the fire and special buttons
 
 	buttons_overlap_picture = true;
 
@@ -235,20 +255,21 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 				piece_count = twoPlayerMode ? 3 : 7;
 			}
 
-			// The buttons go in two rows of two under the playfield's bar,
+			// The sidekick, mode, and menu buttons go in two rows of two under
+			// the playfield's bar,
 			// as large as the space beside the panel allows, up to one and
-			// a half times their usual size. The special button adds a
-			// third row under them or a third column beside them, whichever
-			// leaves the buttons larger.
+			// a half times their usual size. The fire and special buttons go
+			// in a third row under them or a third column beside them,
+			// whichever leaves the buttons larger.
 			const float beside_panel = safe.w - panel_w;
 			const float two_rows = SDL_min(1.5f * size, (deck - 3 * gap) / 2);
 			const float size_2x2 = SDL_min(two_rows, (beside_panel - 3 * gap) / 2);
 			const float size_3x2 = SDL_min(size_2x2, (deck - 4 * gap) / 3);
 			const float size_2x3 = SDL_min(two_rows, (beside_panel - 4 * gap) / 3);
-			const bool third_row = special_shown && size_3x2 >= size_2x3;
-			const bool third_column = special_shown && !third_row;
+			const bool third_row = size_3x2 >= size_2x3;
+			const bool third_column = !third_row;
 			const int columns = 2 + third_column;
-			const float button = third_row ? size_3x2 : third_column ? size_2x3 : size_2x2;
+			const float button = third_row ? size_3x2 : size_2x3;
 
 			const float pitch = button + gap;
 			const float grid_x = touchButtonsRight ? safe.x + safe.w - columns * pitch : safe.x + gap;
@@ -257,13 +278,15 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 			// A third column goes on the side toward the panel, so that the
 			// other four buttons stay at the edge of the screen.
 			const int block_column = third_column && touchButtonsRight;
-			const int special_column = third_column && !touchButtonsRight ? 2 : 0;
+			const int extra_column = third_column && !touchButtonsRight ? 2 : 0;
 
 			static const int block[2][2] = { { BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK }, { BUTTON_REAR_MODE, BUTTON_MENU } };
 			for (int row = 0; row < 2; ++row)
 				for (int column = 0; column < 2; ++column)
 					button_rects[block[row][column]] = (SDL_FRect){ grid_x + (block_column + column) * pitch, grid_y + row * pitch, button, button };
-			button_rects[BUTTON_SPECIAL] = (SDL_FRect){ grid_x + special_column * pitch, grid_y + 2 * third_row * pitch, button, button };
+			for (int i = 0; i < 2; ++i)
+				if (extra[i] != BUTTON_COUNT)
+					button_rects[extra[i]] = (SDL_FRect){ grid_x + (extra_column + third_row * i) * pitch, grid_y + (2 * third_row + third_column * i) * pitch, button, button };
 
 			buttons_overlap_picture = false;
 			return piece_count;
@@ -272,17 +295,11 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		// The menu button goes under the picture, and the others in a row
 		// along the bottom, where a thumb rests.
 		const float below = picture->y + picture->h;
-		// The number of buttons in the row. The special button is at the
-		// row's right end, so hiding it shortens the row by one button.
-		const int in_row = BUTTON_COUNT - 1 - !special_shown;
+		const int in_row = 4 + special_shown;
 		const float row_x = touchButtonsRight ? safe.x + safe.w - in_row * (size + gap) : safe.x + gap;
-		for (int i = 0; i < BUTTON_COUNT; ++i)
-		{
-			if (i == BUTTON_MENU)
-				button_rects[i] = (SDL_FRect){ safe.x + gap, below + gap, size, size };
-			else
-				button_rects[i] = (SDL_FRect){ row_x + (BUTTON_COUNT - 1 - i) * (size + gap), safe.y + safe.h - gap - size, size, size };
-		}
+		button_rects[BUTTON_MENU] = (SDL_FRect){ safe.x + gap, below + gap, size, size };
+		for (int i = 0; i < in_row; ++i)
+			button_rects[order[i]] = (SDL_FRect){ row_x + i * (size + gap), safe.y + safe.h - gap - size, size, size };
 	}
 	else
 	{
@@ -311,13 +328,15 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		if (!beside)
 			bottom = SDL_min(bottom, picture->y + picture->h * 184 / 200.f - gap / 2) + gap;
 
-		for (int i = 0; i < BUTTON_COUNT; ++i)
-		{
-			if (i == BUTTON_MENU)
-				button_rects[i] = (SDL_FRect){ x, gap, size, size };
-			else
-				button_rects[i] = (SDL_FRect){ stack_x, bottom - (BUTTON_COUNT - i) * (size + gap), size, size };
-		}
+		button_rects[BUTTON_MENU] = (SDL_FRect){ x, gap, size, size };
+		for (int i = 0; i < 4; ++i)
+			button_rects[order[i]] = (SDL_FRect){ stack_x, bottom - (i + 1) * (size + gap), size, size };
+
+		// A fifth button in the column would reach the menu button on a phone,
+		// so it goes beside the lowest button, on the side toward the middle of
+		// the screen.
+		if (order[4] != BUTTON_COUNT)
+			button_rects[order[4]] = (SDL_FRect){ stack_x + (stack_x < output_w / 2.f ? 1 : -1) * (size + gap), bottom - (size + gap), size, size };
 	}
 
 	return piece_count;
@@ -405,6 +424,16 @@ bool ios_touch_special_held(void)
 	return button_shown(BUTTON_SPECIAL) && (button_held[BUTTON_SPECIAL] || key_release_waiting[BUTTON_SPECIAL]);
 }
 
+bool ios_touch_fire_on(void)
+{
+	return fire_on || !button_shown(BUTTON_FIRE);
+}
+
+void ios_touch_level_started(void)
+{
+	fire_on = true;
+}
+
 // Adds the way from where the ship has followed the finger to a new position.
 static void drag_to(float x, float y)
 {
@@ -452,6 +481,8 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 			{
 				button_held[i] = true;
 				button_finger[i] = finger->fingerId;
+				if (i == BUTTON_FIRE)
+					fire_on = !fire_on;
 				if (key_release_waiting[i])
 				{
 					key_release_waiting[i] = false;
@@ -710,6 +741,11 @@ static ButtonArt button_art(int button)
 		const JE_byte item = items->sidekick[RIGHT_SIDEKICK];
 		return (ButtonArt){ &shopSpriteSheet, item ? options[item].itemgraphic : 0, shop_palette(), "RIGHT" };
 	}
+	case BUTTON_FIRE:
+	{
+		const JE_byte item = items->weapon[FRONT_WEAPON].id;
+		return (ButtonArt){ &shopSpriteSheet, item ? weaponPort[item].itemgraphic : 0, shop_palette(), fire_on ? "FIRE" : "OFF" };
+	}
 	case BUTTON_REAR_MODE:
 	{
 		if (modeButtonFiresSpecial())
@@ -877,7 +913,11 @@ void ios_touch_draw(SDL_Renderer *renderer)
 		const SDL_FRect inside = { rect.x + edge, rect.y + edge, rect.w - 2 * edge, rect.h - 2 * edge };
 
 		if (art != NULL)
+		{
+			// The fire button's art is dim while the weapons are off.
+			SDL_SetTextureAlphaMod(art, i == BUTTON_FIRE && !fire_on ? 150 : 255);
 			SDL_RenderCopyF(renderer, art, NULL, &inside);
+		}
 
 		if (i == BUTTON_MENU)
 		{

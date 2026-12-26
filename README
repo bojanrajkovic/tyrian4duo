@@ -117,6 +117,10 @@ drag anywhere    -- move the ship by the distance the finger moves; the main
                     starts shots and checks hits at its own position for the
                     ship, which follows within about a twentieth of a second.
 MENU button      -- in-game menu (Esc)
+FIRE button      -- turn the main weapons off or on. While they're off, the
+                    button says OFF. A drag then moves the ship without
+                    firing, so the generator's power goes to the shield. The
+                    weapons are on when a level starts.
 LEFT, RIGHT      -- fire the left or right sidekick; each button shows its
                     sidekick's icon
 MODE button      -- change the rear weapon's mode; it shows the rear weapon's

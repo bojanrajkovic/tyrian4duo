@@ -23,6 +23,8 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   RIGHT shows the right sidekick's. MODE shows the rear weapon, and SPECIAL
   shows the special weapon. The SPECIAL button appears only when the ship has
   a special weapon.
+- **Weapons off.** The FIRE button turns the main weapons off and on. With
+  them off, you can keep dodging while the generator recharges the shield.
 - **Either thumb.** A setting puts the buttons on the left or the right.
 - **Haptics.** An iPhone plays a haptic when the ship picks something up,
   takes a hit to its armor, or is lost. A setting turns haptics off.

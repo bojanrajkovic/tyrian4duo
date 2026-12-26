@@ -30,6 +30,15 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 // every tick of a level.
 bool ios_touch_special_held(void);
 
+// Returns true while the main weapons are on. A tap on the fire button turns
+// them off, and a steering finger then moves the ship without firing. Always
+// returns true while the app hides the fire button. Call it once every tick
+// of a level.
+bool ios_touch_fire_on(void);
+
+// Turns the main weapons back on. Call it when a level starts.
+void ios_touch_level_started(void);
+
 // Computes the lead for a picture shown between two ticks. The lead is how far
 // the picture draws the ship from where it would otherwise be, so that the
 // ship is under the finger. `back` is the fraction, from 1 down to 0, of the

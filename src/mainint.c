@@ -3824,7 +3824,14 @@ redo:
 				/* mouse input */
 				if ((inputDevice == 0 || inputDevice == 2) && has_mouse)
 				{
+#ifdef __IPHONEOS__
+					// The iOS app presses the mouse button while a steering
+					// finger is down. The press fires the main weapons only
+					// while the fire button has them turned on.
+					button[0] |= mouse_pressed[0] && ios_touch_fire_on();
+#else
 					button[0] |= mouse_pressed[0];
+#endif
 					button[1] |= mouse_pressed[1];
 					button[2] |= mouse_pressed[2];
 					button[3] |= mouse_pressed[3];

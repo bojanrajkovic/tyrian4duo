@@ -1255,6 +1255,7 @@ start_level_first:
 
 #ifdef __IPHONEOS__
 	ios_replay_level_started();
+	ios_touch_level_started();
 #endif
 
 level_loop:
