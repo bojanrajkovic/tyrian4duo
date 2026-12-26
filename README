@@ -93,6 +93,9 @@ frame on an Apple TV 4K (1st generation). The app always plays at Pentium
 detail, so the in-game menu has no detail setting. The fastest game speed the menu offers
 is Normal. The app offers only the one-player modes, and its Options menus
 leave out the joystick, keyboard, and mouse settings.
+The iOS app declares itself a game, so iOS turns on Game Mode while the app is
+open. Game Mode reduces background activity and polls Bluetooth controllers
+more often.
 On iPhone Duo, the clock and status icons are in a row along the top edge,
 where they cover the top of the picture. The app draws the picture at the
 resolution of whichever screen is on, whether the phone is folded or unfolded.
