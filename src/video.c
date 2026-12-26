@@ -66,6 +66,7 @@ SDL_Window *main_window = NULL;
 static SDL_Renderer *main_window_renderer = NULL;
 SDL_PixelFormat *main_window_tex_format = NULL;
 static SDL_Texture *main_window_texture = NULL;
+static SDL_Texture *fine_texture = NULL;  // see video_show_fine
 #ifdef __IPHONEOS__
 static SDL_Texture *enlarged_texture = NULL;  // see enlarge_texture
 #endif
@@ -208,6 +209,12 @@ static void deinit_texture(void)
 	{
 		SDL_DestroyTexture(main_window_texture);
 		main_window_texture = NULL;
+	}
+
+	if (fine_texture != NULL)
+	{
+		SDL_DestroyTexture(fine_texture);
+		fine_texture = NULL;
 	}
 
 	if (main_window_tex_format != NULL)
@@ -467,20 +474,14 @@ static SDL_Texture *enlarge_texture(SDL_Texture *texture, int factor_x, int fact
 }
 #endif
 
-static void scale_and_flip(SDL_Surface *src_surface)
+// Shows a texture of any size that holds the picture of `src_surface`.
+static void present(SDL_Texture *texture, SDL_Surface *src_surface)
 {
-	assert(src_surface->format->BitsPerPixel == 8);
-
-	// Do software scaling
-	assert(scaler_function != NULL);
-	scaler_function(src_surface, main_window_texture);
-
 	// Decide where the picture goes, and save that for the mouse functions.
 	pieces[0].src = (SDL_Rect){ 0, 0, src_surface->w, src_surface->h };
 	calc_dst_render_rect(src_surface, &pieces[0].dst);
 	piece_count = 1;
 
-	SDL_Texture *texture = main_window_texture;
 	int texture_w, texture_h;
 	SDL_QueryTexture(texture, NULL, NULL, &texture_w, &texture_h);
 
@@ -517,6 +518,77 @@ static void scale_and_flip(SDL_Surface *src_surface)
 	ios_touch_draw(main_window_renderer);
 #endif
 	SDL_RenderPresent(main_window_renderer);
+}
+
+static void scale_and_flip(SDL_Surface *src_surface)
+{
+	assert(src_surface->format->BitsPerPixel == 8);
+
+	// Do software scaling
+	assert(scaler_function != NULL);
+	scaler_function(src_surface, main_window_texture);
+
+	present(main_window_texture, src_surface);
+}
+
+bool video_can_show_fine(void)
+{
+	// A scaler such as hq4x takes its input at the game's size.
+	return scalers[scaler].width == vga_width && main_window_tex_format->BitsPerPixel == 32;
+}
+
+void video_show_fine(SDL_Surface *screen, const Uint8 *playfield, int playfield_pitch, int scale)
+{
+	enum { PLAYFIELD_WIDTH = 264, PLAYFIELD_HEIGHT = 184 };
+
+	const int width = screen->w * scale, height = screen->h * scale;
+
+	int texture_w = 0, texture_h = 0;
+	if (fine_texture != NULL)
+		SDL_QueryTexture(fine_texture, NULL, NULL, &texture_w, &texture_h);
+	if (texture_w != width || texture_h != height)
+	{
+		if (fine_texture != NULL)
+			SDL_DestroyTexture(fine_texture);
+
+		fine_texture = SDL_CreateTexture(main_window_renderer, main_window_tex_format->format, SDL_TEXTUREACCESS_STREAMING, width, height);
+		if (fine_texture == NULL)
+		{
+			fprintf(stderr, "error: failed to create a %dx%d texture: %s\n", width, height, SDL_GetError());
+			exit(EXIT_FAILURE);
+		}
+	}
+
+	void *locked;
+	int pitch;
+	SDL_LockTexture(fine_texture, NULL, &locked, &pitch);
+
+	for (int y = 0; y < height; ++y)
+	{
+		Uint32 *out = (Uint32 *)((Uint8 *)locked + y * pitch);
+		const Uint8 *const screen_row = (Uint8 *)screen->pixels + y / scale * screen->pitch;
+		int x = 0;
+
+		if (y / scale < PLAYFIELD_HEIGHT)
+		{
+			const Uint8 *const row = playfield + y * playfield_pitch;
+			for (; x < PLAYFIELD_WIDTH * scale; ++x)
+				*out++ = rgb_palette[row[x]];
+		}
+		else if (y % scale != 0)
+		{
+			// This row repeats the row above.
+			memcpy(out, (Uint8 *)out - pitch, width * sizeof(*out));
+			continue;
+		}
+
+		for (; x < width; ++x)
+			*out++ = rgb_palette[screen_row[x / scale]];
+	}
+
+	SDL_UnlockTexture(fine_texture);
+
+	present(fine_texture, screen);
 }
 
 // The piece that shows a point of the game's screen, or the first piece.

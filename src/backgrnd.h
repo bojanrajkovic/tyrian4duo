@@ -54,6 +54,10 @@ void draw_background_3(SDL_Surface *surface);
 void JE_filterScreen(JE_shortint col, JE_shortint generic_int);
 void filter_screen(SDL_Surface *surface, int hue, int brightness);
 
+// Filters a `width` x `height` block of pixels the way filter_screen filters
+// the playfield.
+void filter_pixels(Uint8 *pixels, int width, int height, int pitch, int hue, int brightness);
+
 void JE_checkSmoothies(void);
 void lava_filter(SDL_Surface *dst, SDL_Surface *src);
 void water_filter(SDL_Surface *dst, SDL_Surface *src);

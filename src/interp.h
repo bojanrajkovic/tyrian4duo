@@ -126,4 +126,15 @@ static inline void interp_record(InterpOp op, SDL_Surface *surface, int x, int y
 // game_screen, or NULL if no tick has been recorded.
 SDL_Surface *interp_render(float alpha);
 
+// interp_render_fine's picture is this many times as wide and as tall as
+// game_screen.
+enum { INTERP_FINE = 4 };
+
+// Draws interp_render's picture INTERP_FINE times as large, with each drawing
+// placed to the nearest 1/INTERP_FINE of a pixel. So a layer that scrolls a
+// pixel a tick moves on every frame of a display that shows several frames a
+// tick. Returns the picture's pixels, one byte a pixel with no padding between
+// rows, or NULL if no tick has been recorded.
+const Uint8 *interp_render_fine(float alpha);
+
 #endif // INTERP_H

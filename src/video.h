@@ -52,6 +52,15 @@ void video_on_win_resize(void);
 void reinit_fullscreen(int new_display);
 void toggle_fullscreen(void);
 bool init_scaler(unsigned int new_scaler);
+
+// Returns whether video_show_fine can show a picture. It returns false while a
+// scaler is on.
+bool video_can_show_fine(void);
+
+// Shows `screen` with its playfield replaced by `playfield`, a picture with
+// one byte a pixel that's `scale` times as wide and as tall as the playfield.
+// The playfield is the top left 264x184 pixels of the screen.
+void video_show_fine(SDL_Surface *screen, const Uint8 *playfield, int playfield_pitch, int scale);
 bool set_scaling_mode_by_name(const char *name);
 
 void deinit_video(void);

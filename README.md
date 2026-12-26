@@ -58,6 +58,11 @@ star. On every display refresh, the app draws each of them again, at a point
 between its positions on the last two ticks. A level runs at 119.8 frames a
 second on the iPhone Duo.
 
+In a level, the app draws these frames at four times the game's resolution and
+places each drawing to the nearest quarter of a game pixel. On whole pixels, a
+background that scrolls one pixel a tick would stand still for three or four
+frames and then jump. The jump is visible on finely patterned ground.
+
 | What you see | How it moves at 120 Hz |
 | --- | --- |
 | Backgrounds, enemies, shots, stars | Drawn between their last two tick positions |

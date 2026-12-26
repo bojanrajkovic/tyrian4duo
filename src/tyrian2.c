@@ -81,9 +81,8 @@ char tempStr[31];
 JE_byte itemAvail[9][10]; /* [1..9, 1..10] */
 JE_byte itemAvailMax[9]; /* [1..9] */
 
-// Copies the playfield from a surface laid out like game_screen to the screen
-// and shows the screen.
-static void show_playfield(SDL_Surface *playfield)
+// Copies the playfield from a surface laid out like game_screen to the screen.
+static void copy_playfield(SDL_Surface *playfield)
 {
 	Uint8 *s = VGAScreenSeg->pixels; /* screen pointer, 8-bit specific */
 	JE_byte *src = (JE_byte *)playfield->pixels + 24;
@@ -144,6 +143,12 @@ static void show_playfield(SDL_Surface *playfield)
 			src += playfield->pitch;
 		}
 	}
+}
+
+// Copies a playfield to the screen and shows the screen.
+static void show_playfield(SDL_Surface *playfield)
+{
+	copy_playfield(playfield);
 	JE_showVGA();
 }
 
@@ -191,8 +196,24 @@ bool show_frames_until_next_tick(int delay, void (*show)(SDL_Surface *playfield)
 		interp_lead(lead_x, flip * lead_y);
 #endif
 
-		SDL_Surface *const playfield = interp_render(1 - (tick_shown - frame_time) / shown_length);
-		show(playfield != NULL ? playfield : game_screen);
+		const float alpha = 1 - (tick_shown - frame_time) / shown_length;
+
+		// Draw a level's playfield with interp_render_fine. show_playfield's
+		// flip and spotlight effects only work on a picture of the game's
+		// size, so a level that uses one is drawn with interp_render.
+		const Uint8 *const fine = show == show_playfield && starShowVGASpecialCode == 0 && video_can_show_fine() ? interp_render_fine(alpha) : NULL;
+		if (fine != NULL)
+		{
+			// Code that draws over the screen, such as the pause text,
+			// expects the playfield to be on the screen already.
+			copy_playfield(game_screen);
+			video_show_fine(VGAScreenSeg, fine + 24 * INTERP_FINE, vga_width * INTERP_FINE, INTERP_FINE);
+		}
+		else
+		{
+			SDL_Surface *const playfield = interp_render(alpha);
+			show(playfield != NULL ? playfield : game_screen);
+		}
 		frame_time = 0;
 	}
 }

@@ -165,7 +165,11 @@ edge.
 
 The game runs at its original 34.78 ticks a second. During a level, and in
 the shop's weapon preview, the app draws in-between frames at the display's
-refresh rate, up to 120 Hz. Set the
+refresh rate, up to 120 Hz. In a level, the app places each sprite and
+background layer in these frames to the nearest quarter of a game pixel, so a
+background that scrolls one pixel a tick moves on every frame. It places them
+on whole pixels in the shop's preview, with the Smooth picture setting, and in
+the levels that flip or spotlight the whole playfield. Set the
 TYRIAN_INTERP_CHECK environment variable to print the tick and frame rates and
 to check each tick's replay against the frame the game drew.
 

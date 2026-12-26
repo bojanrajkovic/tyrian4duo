@@ -328,36 +328,41 @@ void filter_screen(SDL_Surface *surface, int hue, int brightness)
 {
 	interp_record(INTERP_OP_FILTER_SCREEN, surface, 0, 0, NULL, hue, brightness, 0);
 
+	filter_pixels((Uint8 *)surface->pixels + 24, 264, 184, surface->pitch, hue, brightness);
+}
+
+void filter_pixels(Uint8 *pixels, int width, int height, int pitch, int hue, int brightness)
+{
 	if (hue != -99)
 	{
-		Uint8 *s = (Uint8 *)surface->pixels + 24;
+		Uint8 *s = pixels;
 		
 		hue <<= 4;
 		
-		for (int y = 184; y; y--)
+		for (int y = height; y; y--)
 		{
-			for (int x = 264; x; x--)
+			for (int x = width; x; x--)
 			{
 				*s = hue | (*s & 0x0f);
 				s++;
 			}
-			s += surface->pitch - 264;
+			s += pitch - width;
 		}
 	}
 	
 	if (brightness != -99)
 	{
-		Uint8 *s = (Uint8 *)surface->pixels + 24;
+		Uint8 *s = pixels;
 		
-		for (int y = 184; y; y--)
+		for (int y = height; y; y--)
 		{
-			for (int x = 264; x; x--)
+			for (int x = width; x; x--)
 			{
 				unsigned int temp = (*s & 0x0f) + brightness;
 				*s = (*s & 0xf0) | (temp >= 0x1f ? 0 : (temp >= 0x0f ? 0x0f : temp));
 				s++;
 			}
-			s += surface->pitch - 264;
+			s += pitch - width;
 		}
 	}
 }

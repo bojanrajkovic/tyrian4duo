@@ -41,6 +41,10 @@ enum
 	// A drawing that moved farther than this in one tick belongs to something
 	// new that reused the owner's slot, so it isn't moved back.
 	MAX_SHIFT = 40,
+
+	FINE = INTERP_FINE,
+	FINE_WIDTH = vga_width * FINE,
+	FINE_HEIGHT = vga_height * FINE,
 };
 
 typedef struct
@@ -85,6 +89,14 @@ static float fraction;
 // against. interp_render draws into the scratch surfaces.
 static SDL_Surface *shadow[SURFACE_COUNT], *scratch[SURFACE_COUNT];
 
+// interp_render_fine draws into the fine surfaces, which are FINE times as
+// large as the game's. The view is a surface of the game's size. Before each
+// drawing, draw_fine copies every FINE-th pixel of a fine surface into the
+// view, starting at the drawing's offset within a pixel.
+static Uint8 fine[SURFACE_COUNT][FINE_WIDTH * FINE_HEIGHT];
+static SDL_Surface *view;
+static Uint8 view_before[SURFACE_BYTES];
+
 static SDL_Surface *real_surface(int i)
 {
 	return i == 0 ? game_screen : VGAScreen2;
@@ -104,6 +116,13 @@ static void create_surfaces(void)
 			fprintf(stderr, "error: failed to create interpolation surfaces: %s\n", SDL_GetError());
 			exit(EXIT_FAILURE);
 		}
+	}
+
+	view = SDL_CreateRGBSurface(0, vga_width, vga_height, 8, 0, 0, 0, 0);
+	if (view == NULL || view->pitch != vga_width)
+	{
+		fprintf(stderr, "error: failed to create interpolation surfaces: %s\n", SDL_GetError());
+		exit(EXIT_FAILURE);
 	}
 }
 
@@ -235,10 +254,166 @@ static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
 	}
 }
 
+static int ceil_div(int a, int b)
+{
+	return a >= 0 ? (a + b - 1) / b : -(-a / b);
+}
+
+// Returns the number of rows in a Sprite2. Every Sprite2 is 12 pixels wide.
+static int sprite2_height(const Uint8 *sprite2s, unsigned int index)
+{
+	Uint16 offset;
+	memcpy(&offset, sprite2s + (index - 1) * sizeof(offset), sizeof(offset));
+
+	int rows = 1;
+	for (const Uint8 *data = sprite2s + SDL_SwapLE16(offset); *data != 0x0f; ++data)
+	{
+		const unsigned int count = *data >> 4;
+		if (count == 0)
+			++rows;
+		data += count;
+	}
+	return rows;
+}
+
+// Returns the rectangle of pixels that a drawing can change when it's drawn at
+// (x, y), clipped to the surface.
+static SDL_Rect bounds(const Drawing *drawing, int x, int y)
+{
+	SDL_Rect rect = { 0, 0, vga_width, vga_height };
+
+	switch ((InterpOp)drawing->op)
+	{
+	case INTERP_OP_FILL_RECT:
+		rect = (SDL_Rect){ x, y, drawing->a - x + 1, drawing->b - y + 1 };
+		break;
+	case INTERP_OP_STAR:
+		rect = (SDL_Rect){ x - 1, y - 1, 3, 3 };
+		break;
+	case INTERP_OP_BG_ROW:
+	case INTERP_OP_BG_ROW_BLEND:
+		rect = (SDL_Rect){ x, y, 12 * 24, 28 };
+		break;
+	case INTERP_OP_SPRITE:
+	case INTERP_OP_SPRITE_BLEND:
+	case INTERP_OP_SPRITE_HV_UNSAFE:
+	case INTERP_OP_SPRITE_HV:
+	case INTERP_OP_SPRITE_HV_BLEND:
+	case INTERP_OP_SPRITE_DARK:
+		rect = (SDL_Rect){ x, y, get_sprite_width(drawing->a, drawing->b), get_sprite_height(drawing->a, drawing->b) };
+		break;
+	case INTERP_OP_SPRITE2:
+	case INTERP_OP_SPRITE2_CLIP:
+	case INTERP_OP_SPRITE2_BLEND:
+	case INTERP_OP_SPRITE2_DARKEN:
+	case INTERP_OP_SPRITE2_FILTER:
+	case INTERP_OP_SPRITE2_FILTER_CLIP:
+		rect = (SDL_Rect){ x, y, 12, sprite2_height(drawing->data, drawing->b) };
+		break;
+	case INTERP_OP_CLEAR:
+	case INTERP_OP_FILTER_SCREEN:
+	case INTERP_OP_PIXELS:
+		break;
+	}
+
+	// Most drawing functions write to the surface as one run of memory, so a
+	// drawing that crosses the left or right side continues on the row above
+	// or below.
+	if (rect.x < 0 || rect.x + rect.w > vga_width)
+		rect = (SDL_Rect){ 0, rect.y - 1, vga_width, rect.h + 2 };
+
+	const SDL_Rect surface = { 0, 0, vga_width, vga_height };
+	if (!SDL_IntersectRect(&rect, &surface, &rect))
+		rect.w = rect.h = 0;
+	return rect;
+}
+
+// Sets a FINE x FINE block of a fine surface to `color`. The block's top left
+// pixel is (fine_x, fine_y), and the block can cross the surface's top or left
+// side.
+static void fill_block(Uint8 *pixels, int fine_x, int fine_y, Uint8 color)
+{
+	const int left = MAX(fine_x, 0), top = MAX(fine_y, 0);
+
+	for (int y = top; y < fine_y + FINE; ++y)
+		memset(&pixels[y * FINE_WIDTH + left], color, fine_x + FINE - left);
+}
+
+// Draws on a fine surface, with the drawing's position given in fine pixels.
+static void draw_fine(const Drawing *drawing, int fine_x, int fine_y, Uint8 *pixels)
+{
+	switch ((InterpOp)drawing->op)
+	{
+	case INTERP_OP_CLEAR:
+		memset(pixels, 0, FINE_WIDTH * FINE_HEIGHT);
+		return;
+	case INTERP_OP_FILTER_SCREEN:
+		filter_pixels(pixels + 24 * FINE, 264 * FINE, 184 * FINE, FINE_WIDTH, drawing->a, drawing->b);
+		return;
+	case INTERP_OP_PIXELS:
+		for (const Uint8 *run = drawing->data, *end = run + drawing->a; run < end; )
+		{
+			Uint32 offset;
+			Uint16 length;
+			memcpy(&offset, run, sizeof(offset));
+			memcpy(&length, run + sizeof(offset), sizeof(length));
+			run += sizeof(offset) + sizeof(length);
+
+			for (Uint32 i = offset; i < offset + length; ++i)
+				fill_block(pixels, i % vga_width * FINE, i / vga_width * FINE, *run++);
+		}
+		return;
+	default:
+		break;
+	}
+
+	// The view pixel that the drawing is drawn at, and the drawing's offset
+	// from that pixel in fine pixels. x and y are rounded up, so the offset is
+	// zero or negative and the view always samples the surface's top row and
+	// left column. The playfield starts at the top row. The view can miss the
+	// last FINE - 1 rows and columns at the bottom and right, which the screen
+	// doesn't show.
+	const int x = ceil_div(fine_x, FINE), y = ceil_div(fine_y, FINE);
+	const int offset_x = fine_x - x * FINE, offset_y = fine_y - y * FINE;
+
+	const SDL_Rect rect = bounds(drawing, x, y);
+	if (rect.w == 0)
+		return;
+
+	Uint8 *const view_pixels = view->pixels;
+	for (int row = rect.y; row < rect.y + rect.h; ++row)
+	{
+		const Uint8 *in = &pixels[MAX(row * FINE + offset_y, 0) * FINE_WIDTH];
+		Uint8 *out = &view_pixels[row * vga_width + rect.x];
+		for (int i = 0; i < rect.w; ++i)
+			out[i] = in[MAX((rect.x + i) * FINE + offset_x, 0)];
+		memcpy(&view_before[row * vga_width + rect.x], out, rect.w);
+	}
+
+	draw(drawing, x, y, view);
+
+	// Write each view pixel that the drawing changed to the fine surface as a
+	// FINE x FINE block. Leave the rest of the fine surface as earlier
+	// drawings, at other offsets, drew it. A view pixel that the drawing set
+	// to the colour it already had counts as unchanged.
+	for (int row = rect.y; row < rect.y + rect.h; ++row)
+	{
+		const Uint8 *now = &view_pixels[row * vga_width + rect.x], *before = &view_before[row * vga_width + rect.x];
+		if (memcmp(now, before, rect.w) == 0)
+			continue;
+
+		for (int i = 0; i < rect.w; ++i)
+			if (now[i] != before[i])
+				fill_block(pixels, (rect.x + i) * FINE + offset_x, row * FINE + offset_y, now[i]);
+	}
+}
+
 // Replays drawings [from, to) of a tick. Without `before`, each drawing goes
 // exactly where the game drew it. With it, each goes where it really belongs,
 // fraction of a pixel included, and one that has a match in `before` is moved
-// `back` of the way to where the match belonged.
+// `back` of the way to where the match belonged. Without `surfaces`, replay
+// draws on the fine surfaces and places each drawing to the nearest 1/FINE of
+// a pixel.
 static void replay(const Tick *tick, int from, int to, const Tick *before, float back, SDL_Surface *const surfaces[SURFACE_COUNT])
 {
 	// How far the first player's ship was last moved back.
@@ -251,7 +426,10 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 
 		if (before == NULL)
 		{
-			draw(drawing, x, y, surfaces[drawing->surface]);
+			if (surfaces != NULL)
+				draw(drawing, x, y, surfaces[drawing->surface]);
+			else
+				draw_fine(drawing, x * FINE, y * FINE, fine[drawing->surface]);
 			continue;
 		}
 
@@ -311,7 +489,10 @@ static void replay(const Tick *tick, int from, int to, const Tick *before, float
 			back_y -= lead_y;
 		}
 
-		draw(drawing, whole_pixel(exact_x), y - whole_pixel(back_y), surfaces[drawing->surface]);
+		if (surfaces != NULL)
+			draw(drawing, whole_pixel(exact_x), y - whole_pixel(back_y), surfaces[drawing->surface]);
+		else
+			draw_fine(drawing, whole_pixel(exact_x * (float)FINE), y * FINE - whole_pixel(back_y * (float)FINE), fine[drawing->surface]);
 	}
 }
 
@@ -377,6 +558,38 @@ static SDL_Surface *render(const Tick *before, float back)
 	return scratch[0];
 }
 
+// Replays the latest tick onto the fine surfaces and returns the pixels of the
+// surface that holds the playfield, or NULL if the tick can't be replayed.
+static const Uint8 *render_fine(const Tick *before, float back)
+{
+	if (!cur->complete || cur->truncated)
+		return NULL;
+
+	// Most levels draw on the first surface only.
+	bool used[SURFACE_COUNT] = { true };
+	for (int i = 0; i < cur->count; ++i)
+		used[cur->drawings[i].surface] = true;
+
+	for (int i = 0; i < SURFACE_COUNT; ++i)
+	{
+		if (!used[i])
+			continue;
+
+		for (int y = 0; y < vga_height; ++y)
+		{
+			Uint8 *const row = &fine[i][y * FINE * FINE_WIDTH];
+			for (int x = 0; x < vga_width; ++x)
+				memset(&row[x * FINE], cur->start[i][y * vga_width + x], FINE);
+			for (int copy = 1; copy < FINE; ++copy)
+				memcpy(&row[copy * FINE_WIDTH], row, FINE_WIDTH);
+		}
+	}
+
+	replay(cur, 0, cur->count, before, back, NULL);
+
+	return fine[0];
+}
+
 static void start_recording(void)
 {
 	create_surfaces();
@@ -440,12 +653,20 @@ void interp_end_tick(void)
 		check = SDL_getenv("TYRIAN_INTERP_CHECK") != NULL;
 	if (check)
 	{
-		static unsigned int tick_count, differing, unrecorded_bytes, unrecorded_max;
+		static unsigned int tick_count, differing, fine_differing, unrecorded_bytes, unrecorded_max;
 
 		const SDL_Surface *replayed = render(NULL, 0);
 		const Uint8 *real = game_screen->pixels, *again = replayed != NULL ? replayed->pixels : real;
 		for (int i = 0; i < SURFACE_BYTES; ++i)
 			differing += real[i] != again[i];
+
+		// A replay onto the fine surfaces with every drawing on a whole pixel
+		// must equal the game's picture, enlarged FINE times.
+		const Uint8 *fine_again = render_fine(NULL, 0);
+		if (fine_again != NULL)
+			for (int y = 0; y < FINE_HEIGHT; ++y)
+				for (int x = 0; x < FINE_WIDTH; ++x)
+					fine_differing += fine_again[y * FINE_WIDTH + x] != real[y / FINE * vga_width + x / FINE];
 
 		unrecorded_bytes += cur->pixel_run_bytes;
 		unrecorded_max = MAX(unrecorded_max, (unsigned int)cur->pixel_run_bytes);
@@ -456,10 +677,10 @@ void interp_end_tick(void)
 			static unsigned int last_rendered;
 			const Uint32 now = SDL_GetTicks();
 
-			fprintf(stderr, "interp: %u ticks, %u pixels differ from a replay, %u bytes a tick of unrecorded pixels (most %u), %d drawings, truncated %d, %.1f ticks/s, %.1f frames/s\n",
-			        tick_count, differing, unrecorded_bytes / 350, unrecorded_max, cur->count, cur->truncated,
+			fprintf(stderr, "interp: %u ticks, %u pixels differ from a replay, %u from a fine replay, %u bytes a tick of unrecorded pixels (most %u), %d drawings, truncated %d, %.1f ticks/s, %.1f frames/s\n",
+			        tick_count, differing, fine_differing, unrecorded_bytes / 350, unrecorded_max, cur->count, cur->truncated,
 			        350000.0 / (now - last_time), (rendered - last_rendered) * 1000.0 / (now - last_time));
-			differing = unrecorded_bytes = unrecorded_max = 0;
+			differing = fine_differing = unrecorded_bytes = unrecorded_max = 0;
 			last_time = now;
 			last_rendered = rendered;
 		}
@@ -528,4 +749,11 @@ SDL_Surface *interp_render(float alpha)
 	++rendered;
 
 	return render(prev->complete ? prev : NULL, 1 - SDL_clamp(alpha, 0, 1));
+}
+
+const Uint8 *interp_render_fine(float alpha)
+{
+	++rendered;
+
+	return render_fine(prev->complete ? prev : NULL, 1 - SDL_clamp(alpha, 0, 1));
 }
