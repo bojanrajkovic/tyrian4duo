@@ -23,6 +23,7 @@
 #include "pcxmast.h"
 #include "player.h"
 #include "sprite.h"
+#include "stick.h"
 #include "varz.h"
 #include "video.h"
 
@@ -48,6 +49,24 @@ static bool button_held[BUTTON_COUNT];
 // off, the steering finger moves the ship without firing, so the generator's
 // power goes to the shield.
 static bool fire_on = true;
+
+// With the Steering setting at Stick, a level's buttons form a cluster. The
+// fire button is in one corner, and the other buttons are in a band along two
+// of its sides. `cluster_button` maps each segment of the band to a button.
+static StickCluster cluster;
+static int cluster_button[4];
+
+// With the Steering setting at Stick, the steering finger is a stick. The
+// stick's center is where the finger came down, and the knob is where the
+// latest tick read the finger. Both are in renderer pixels.
+static float stick_x, stick_y, knob_x, knob_y;
+static float pixels_per_point = 1;
+
+// The stick's radius in points, and the ship's speed in game pixels a tick
+// with the finger at that radius. draw_stick draws the stick's ring and knob
+// as polygons with STICK_DISC_CORNERS corners each.
+static const float STICK_RADIUS = 40;
+enum { STICK_MAX_SPEED = 5, STICK_DISC_CORNERS = 40 };
 
 // Buttons that may cover the picture are drawn so that it shows through them.
 // The others are drawn in the colors of the game's status panel.
@@ -81,16 +100,17 @@ enum { MAX_DRAG = 12 };
 // Returns the key that a button presses. The game has no key that fires only
 // the special weapon, so this function returns SDL_SCANCODE_UNKNOWN for the
 // special button, and push_button_key skips it. A level reads that button once a
-// tick with ios_touch_special_held instead. This function also returns
-// SDL_SCANCODE_UNKNOWN for the fire button, which turns the main weapons off or
-// on. A level reads whether the weapons are on once a tick with
-// ios_touch_fire_on.
+// tick with ios_touch_special_held instead. With the Steering setting at Drag,
+// this function also returns SDL_SCANCODE_UNKNOWN for the fire button, which
+// then turns the main weapons off or on. A level reads whether the weapons are
+// on once a tick with ios_touch_fire_on. With the setting at Stick, the fire
+// button presses the fire key.
 static SDL_Scancode button_scancode(int button)
 {
 	switch (button)
 	{
-	case BUTTON_SPECIAL:
-	case BUTTON_FIRE:           return SDL_SCANCODE_UNKNOWN;
+	case BUTTON_SPECIAL:        return SDL_SCANCODE_UNKNOWN;
+	case BUTTON_FIRE:           return touchStick ? keySettings[KEY_SETTING_FIRE] : SDL_SCANCODE_UNKNOWN;
 	case BUTTON_REAR_MODE:      return keySettings[KEY_SETTING_CHANGE_FIRE];
 	case BUTTON_LEFT_SIDEKICK:  return keySettings[KEY_SETTING_LEFT_SIDEKICK];
 	case BUTTON_RIGHT_SIDEKICK: return keySettings[KEY_SETTING_RIGHT_SIDEKICK];
@@ -133,6 +153,69 @@ static bool button_shown(int button)
 #endif
 }
 
+// Returns true while a level's steering finger is a stick and the level's
+// buttons are a cluster.
+static bool stick_steers(void)
+{
+	return touchStick && button_shown(BUTTON_FIRE);
+}
+
+// Returns the number of the cluster segment that shows a button. Returns -1
+// for the menu button and the fire button, and for every button while the
+// level's buttons aren't a cluster.
+static int cluster_segment(int button)
+{
+	for (int i = 0; stick_steers() && i < cluster.segments; ++i)
+		if (cluster_button[i] == button)
+			return i;
+	return -1;
+}
+
+// Returns whether a touch at a position in renderer pixels presses a button.
+static bool button_touched(int button, float x, float y)
+{
+	if (stick_steers() && button != BUTTON_MENU)
+	{
+		const int piece = stick_piece_at(&cluster, x, y, cluster.band / 4);
+		return button == BUTTON_FIRE ? piece == STICK_PIECE_FIRE : piece >= 0 && cluster_button[piece] == button;
+	}
+
+	const SDL_FRect rect = button_rects[button];
+	const float reach = rect.w / 8;  // fingers are less exact than the outline
+	return x >= rect.x - reach && x < rect.x + rect.w + reach &&
+	       y >= rect.y - reach && y < rect.y + rect.h + reach;
+}
+
+// Places the level's buttons as a cluster. `corner_x` and `corner_y` are the
+// fire button's corner farthest from the band: its bottom right corner if
+// `at_right` is true, and otherwise its bottom left corner. `size` is the
+// length of an ordinary button's sides.
+static void place_cluster(float corner_x, float corner_y, bool at_right, float size, bool special_shown)
+{
+	const float fire = 1.3f * size, band = 0.72f * size;
+	cluster = (StickCluster){ at_right ? corner_x - fire : corner_x, corner_y - fire, fire, band, !at_right, 3 + special_shown };
+
+	// The band's first segment is beside the fire button, and the last
+	// segment is at the far end of the strip above the fire button. The left
+	// sidekick's button goes on the cluster's left side and the right
+	// sidekick's button on its right side.
+	int segment = 0;
+	cluster_button[segment++] = at_right ? BUTTON_LEFT_SIDEKICK : BUTTON_RIGHT_SIDEKICK;
+	if (special_shown)
+		cluster_button[segment++] = BUTTON_SPECIAL;
+	cluster_button[segment++] = BUTTON_REAR_MODE;
+	cluster_button[segment++] = at_right ? BUTTON_RIGHT_SIDEKICK : BUTTON_LEFT_SIDEKICK;
+
+	// A segment's rectangle is where its icon and caption go.
+	const float art = 0.9f * band;
+	for (int i = 0; i < cluster.segments; ++i)
+	{
+		const StickPoint middle = stick_segment_middle(&cluster, i, art);
+		button_rects[cluster_button[i]] = (SDL_FRect){ middle.x - art / 2, middle.y - art / 2, art, art };
+	}
+	button_rects[BUTTON_FIRE] = (SDL_FRect){ cluster.x, cluster.y, fire, fire };
+}
+
 // The game's screen during a level: the playfield with the bar under it, and
 // the two halves of the status panel at its right.
 static const SDL_Rect playfield_src = { 0, 0, 264, 200 };
@@ -166,6 +249,12 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 	}
 
 	const float size = 64 * scale, gap = 12 * scale;
+	pixels_per_point = scale;
+
+	// With the Steering setting at Stick, the cluster goes on the side
+	// opposite the one that the buttons are on with Drag, because the thumb
+	// that presses the buttons with Drag now holds the stick.
+	const bool stick = stick_steers(), cluster_at_right = !touchButtonsRight;
 
 	// The level's buttons, in the order that the layout places them in a row or
 	// a column. When the special button is shown, it's fourth and the fire
@@ -255,6 +344,16 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 				piece_count = twoPlayerMode ? 3 : 7;
 			}
 
+			if (stick)
+			{
+				// The cluster covers a lower corner of the playfield, and the
+				// menu button covers the playfield's top left corner.
+				button_rects[BUTTON_MENU] = (SDL_FRect){ safe.x + gap, picture->y + gap, size, size };
+				place_cluster(cluster_at_right ? safe.x + safe.w - gap : safe.x + gap, picture->y + picture->h * 184 / 200.f - gap / 2,
+				              cluster_at_right, 1.2f * size, special_shown);
+				return piece_count;
+			}
+
 			// The sidekick, mode, and menu buttons go in two rows of two under
 			// the playfield's bar,
 			// as large as the space beside the panel allows, up to one and
@@ -300,6 +399,10 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		button_rects[BUTTON_MENU] = (SDL_FRect){ safe.x + gap, below + gap, size, size };
 		for (int i = 0; i < in_row; ++i)
 			button_rects[order[i]] = (SDL_FRect){ row_x + i * (size + gap), safe.y + safe.h - gap - size, size, size };
+
+		// The cluster replaces the row and goes in a bottom corner of the screen.
+		if (stick)
+			place_cluster(cluster_at_right ? safe.x + safe.w - gap : safe.x + gap, safe.y + safe.h - gap, cluster_at_right, size, special_shown);
 	}
 	else
 	{
@@ -337,6 +440,15 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		// the screen.
 		if (order[4] != BUTTON_COUNT)
 			button_rects[order[4]] = (SDL_FRect){ stack_x + (stack_x < output_w / 2.f ? 1 : -1) * (size + gap), bottom - (size + gap), size, size };
+
+		// The cluster replaces the column. It covers a lower corner of the
+		// playfield and ends half a gap above the bar under the playfield.
+		if (stick)
+		{
+			const float playfield_right = picture->x + picture->w * playfield_src.w / 320.f;
+			place_cluster(cluster_at_right ? playfield_right - gap : picture->x + gap, picture->y + picture->h * 184 / 200.f - gap / 2,
+			              cluster_at_right, size, special_shown);
+		}
 	}
 
 	return piece_count;
@@ -426,7 +538,12 @@ bool ios_touch_special_held(void)
 
 bool ios_touch_fire_on(void)
 {
-	return fire_on || !button_shown(BUTTON_FIRE);
+	if (!button_shown(BUTTON_FIRE))
+		return true;
+
+	// With a stick, the steering finger only moves the ship. The fire button
+	// presses the fire key, which fires the weapons.
+	return !touchStick && fire_on;
 }
 
 void ios_touch_level_started(void)
@@ -472,16 +589,11 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 	case SDL_FINGERDOWN:
 		for (int i = 0; i < BUTTON_COUNT; ++i)
 		{
-			const SDL_FRect rect = button_rects[i];
-			const float reach = rect.w / 8;  // fingers are less exact than the outline
-
-			if (button_shown(i) && !button_held[i] &&
-			    x >= rect.x - reach && x < rect.x + rect.w + reach &&
-			    y >= rect.y - reach && y < rect.y + rect.h + reach)
+			if (button_shown(i) && !button_held[i] && button_touched(i, x, y))
 			{
 				button_held[i] = true;
 				button_finger[i] = finger->fingerId;
-				if (i == BUTTON_FIRE)
+				if (i == BUTTON_FIRE && !touchStick)
 					fire_on = !fire_on;
 				if (key_release_waiting[i])
 				{
@@ -503,6 +615,9 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 			// Move the pointer here without reporting motion, then press.
 			drag_x = x;
 			drag_y = y;
+
+			stick_x = knob_x = x;
+			stick_y = knob_y = y;
 
 			// While ticks are reading the drag, the ship is still on its
 			// way to where the last drag left it, and it's drawn ahead of
@@ -592,28 +707,60 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 	// which is a different length of time ago on each tick.
 	const double time = finger_tick_time(CACurrentMediaTime(), delayTime(frameCountMax) / 1000.0);
 
-	int output_w, output_h;
-	float x, y;
-	if (dragging && finger_position(drag_finger, time, &x, &y) &&
-	    SDL_GetRendererOutputSize(SDL_GetRenderer(main_window), &output_w, &output_h) == 0)
+	int output_w = 0, output_h = 0;
+	float x = 0, y = 0;
+	const bool finger_read = dragging && finger_position(drag_finger, time, &x, &y) &&
+	                         SDL_GetRendererOutputSize(SDL_GetRenderer(main_window), &output_w, &output_h) == 0;
+
+	if (stick_steers())
 	{
-		drag_to(x * output_w, y * output_h);
-
-		// With TYRIAN_INTERP_CHECK set, report how the reads are going.
-		static int check = -1;
-		static unsigned int reads, short_reads;
-		if (check == -1)
-			check = SDL_getenv("TYRIAN_INTERP_CHECK") != NULL;
-		if (check && ++reads % 100 == 0)
+		// The farther the finger is from the stick's center, the faster the
+		// ship moves. The ship stops when the finger lifts.
+		int speed_x = 0, speed_y = 0;
+		if (finger_read)
 		{
-			fprintf(stderr, "drag: reads the finger %.1f ms back, %u of 100 reads may be short\n",
-			        finger_lag() * 1000, finger_short_reads - short_reads);
-			short_reads = finger_short_reads;
-		}
-	}
+			const float radius = STICK_RADIUS * pixels_per_point;
+			const float from_x = x * output_w - stick_x, from_y = y * output_h - stick_y;
+			const float distance = SDL_sqrtf(from_x * from_x + from_y * from_y);
+			stick_speed(from_x, from_y, radius, STICK_MAX_SPEED, &speed_x, &speed_y);
 
-	*dx = take_drag(&pending_x, min_x, max_x);
-	*dy = take_drag(&pending_y, min_y, max_y);
+			// When the finger is past the stick's edge, move the stick's
+			// center toward the finger until the finger is on the edge.
+			if (distance > radius)
+			{
+				stick_x += from_x * (1 - radius / distance);
+				stick_y += from_y * (1 - radius / distance);
+			}
+			knob_x = x * output_w;
+			knob_y = y * output_h;
+		}
+
+		pending_x = pending_y = 0;
+		*dx = SDL_clamp(speed_x, min_x, max_x);
+		*dy = SDL_clamp(speed_y, min_y, max_y);
+	}
+	else
+	{
+		if (finger_read)
+		{
+			drag_to(x * output_w, y * output_h);
+
+			// With TYRIAN_INTERP_CHECK set, report how the reads are going.
+			static int check = -1;
+			static unsigned int reads, short_reads;
+			if (check == -1)
+				check = SDL_getenv("TYRIAN_INTERP_CHECK") != NULL;
+			if (check && ++reads % 100 == 0)
+			{
+				fprintf(stderr, "drag: reads the finger %.1f ms back, %u of 100 reads may be short\n",
+				        finger_lag() * 1000, finger_short_reads - short_reads);
+				short_reads = finger_short_reads;
+			}
+		}
+
+		*dx = take_drag(&pending_x, min_x, max_x);
+		*dy = take_drag(&pending_y, min_y, max_y);
+	}
 
 	taken = (SDL_Point){ *dx, *dy };
 	room_min = (SDL_Point){ min_x - *dx, min_y - *dy };
@@ -643,7 +790,10 @@ void ios_touch_lead(float back, float *lead_x, float *lead_y)
 
 	// No tick reads the drag while the level is paused or ending, or after
 	// the ship is gone. The pictures then draw the ship at the game's position.
-	if (!mouseRelativeEnabled || endLevel || SDL_GetTicks() - taken_at > TAKEN_RECENTLY_MS)
+	// The pictures also draw the ship at the game's position while a stick
+	// steers, because the stick sets the ship's speed and the ship doesn't
+	// follow the finger's position.
+	if (!mouseRelativeEnabled || endLevel || stick_steers() || SDL_GetTicks() - taken_at > TAKEN_RECENTLY_MS)
 		return;
 
 	// The system holds touches until the game asks for events, and a tick
@@ -744,7 +894,7 @@ static ButtonArt button_art(int button)
 	case BUTTON_FIRE:
 	{
 		const JE_byte item = items->weapon[FRONT_WEAPON].id;
-		return (ButtonArt){ &shopSpriteSheet, item ? weaponPort[item].itemgraphic : 0, shop_palette(), fire_on ? "FIRE" : "OFF" };
+		return (ButtonArt){ &shopSpriteSheet, item ? weaponPort[item].itemgraphic : 0, shop_palette(), fire_on || touchStick ? "FIRE" : "OFF" };
 	}
 	case BUTTON_REAR_MODE:
 	{
@@ -874,9 +1024,53 @@ static SDL_Texture *button_art_texture(SDL_Renderer *renderer, int button)
 	return textures[button];
 }
 
+// Fills an outline with one color, using triangles that all start at the
+// outline's first corner. A straight line from the first corner to every
+// other corner must stay inside the outline. stick_segment_outline puts such
+// a corner first.
+static void fill_outline(SDL_Renderer *renderer, const SDL_FPoint *corners, int count, SDL_Color color)
+{
+	SDL_Vertex vertices[STICK_DISC_CORNERS];
+	int indices[3 * STICK_DISC_CORNERS];
+
+	for (int i = 0; i < count; ++i)
+		vertices[i] = (SDL_Vertex){ corners[i], color, { 0, 0 } };
+	for (int i = 0; i < count - 2; ++i)
+	{
+		indices[3 * i] = 0;
+		indices[3 * i + 1] = i + 1;
+		indices[3 * i + 2] = i + 2;
+	}
+	SDL_RenderGeometry(renderer, NULL, vertices, count, indices, 3 * (count - 2));
+}
+
+// Draws the stick under the steering finger: a ring around the stick's center
+// and a knob where the finger is.
+static void draw_stick(SDL_Renderer *renderer)
+{
+	const float radius = STICK_RADIUS * pixels_per_point;
+	SDL_FPoint ring[STICK_DISC_CORNERS + 1], knob[STICK_DISC_CORNERS];
+
+	for (int i = 0; i < STICK_DISC_CORNERS; ++i)
+	{
+		const float angle = (float)i * 2 * (float)M_PI / (float)STICK_DISC_CORNERS;
+		ring[i] = (SDL_FPoint){ stick_x + radius * SDL_cosf(angle), stick_y + radius * SDL_sinf(angle) };
+		knob[i] = (SDL_FPoint){ knob_x + 0.45f * radius * SDL_cosf(angle), knob_y + 0.45f * radius * SDL_sinf(angle) };
+	}
+	ring[STICK_DISC_CORNERS] = ring[0];
+
+	fill_outline(renderer, ring, STICK_DISC_CORNERS, (SDL_Color){ 255, 255, 255, 20 });
+	fill_outline(renderer, knob, STICK_DISC_CORNERS, (SDL_Color){ 255, 255, 255, 90 });
+	SDL_SetRenderDrawColor(renderer, 255, 255, 255, 90);
+	SDL_RenderDrawLinesF(renderer, ring, STICK_DISC_CORNERS + 1);
+}
+
 void ios_touch_draw(SDL_Renderer *renderer)
 {
 	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+
+	if (stick_steers() && dragging)
+		draw_stick(renderer);
 
 	for (int i = 0; i < BUTTON_COUNT; ++i)
 	{
@@ -884,9 +1078,25 @@ void ios_touch_draw(SDL_Renderer *renderer)
 			continue;
 
 		const SDL_FRect rect = button_rects[i];
+		const int segment = cluster_segment(i);
 		SDL_Color ink = { 255, 255, 255, button_held[i] ? 200 : 90 };
 
-		if (buttons_overlap_picture)
+		if (segment >= 0)
+		{
+			// Draw the button as one of the cluster's segments, with a gap
+			// of a few points between it and its neighbors.
+			StickPoint corners[6];
+			SDL_FPoint outline[7];
+			const int count = stick_segment_outline(&cluster, segment, 1.5f * pixels_per_point, corners);
+			for (int j = 0; j < count; ++j)
+				outline[j] = (SDL_FPoint){ corners[j].x, corners[j].y };
+			outline[count] = outline[0];
+
+			fill_outline(renderer, outline, count, (SDL_Color){ 255, 255, 255, button_held[i] ? 70 : 25 });
+			SDL_SetRenderDrawColor(renderer, ink.r, ink.g, ink.b, ink.a);
+			SDL_RenderDrawLinesF(renderer, outline, count + 1);
+		}
+		else if (buttons_overlap_picture)
 		{
 			SDL_SetRenderDrawColor(renderer, 255, 255, 255, button_held[i] ? 70 : 25);
 			SDL_RenderFillRectF(renderer, &rect);
@@ -915,7 +1125,7 @@ void ios_touch_draw(SDL_Renderer *renderer)
 		if (art != NULL)
 		{
 			// The fire button's art is dim while the weapons are off.
-			SDL_SetTextureAlphaMod(art, i == BUTTON_FIRE && !fire_on ? 150 : 255);
+			SDL_SetTextureAlphaMod(art, i == BUTTON_FIRE && !fire_on && !touchStick ? 150 : 255);
 			SDL_RenderCopyF(renderer, art, NULL, &inside);
 		}
 

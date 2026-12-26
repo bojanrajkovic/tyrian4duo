@@ -112,6 +112,7 @@ void setupMenu(void)
 		MENU_ITEM_SCALING_MODE,
 		MENU_ITEM_MUSIC_VOLUME,
 		MENU_ITEM_SOUND_VOLUME,
+		MENU_ITEM_STEERING,
 		MENU_ITEM_TOUCH_BUTTONS,
 		MENU_ITEM_HAPTICS,
 		MENU_ITEM_PICTURE,
@@ -137,7 +138,7 @@ void setupMenu(void)
 	typedef struct
 	{
 		const char *header;
-		const MenuItem items[6];
+		const MenuItem items[7];
 	} Menu;
 
 	static const Menu menus[] = {
@@ -150,7 +151,8 @@ void setupMenu(void)
 				{ MENU_ITEM_SOUND, "Sound...", "Change the sound settings." },
 				{ MENU_ITEM_JUKEBOX, "Jukebox", "Listen to the music of Tyrian." },
 #if defined(__IPHONEOS__) && !defined(__TVOS__)
-				// Only the iOS app has touch buttons and haptics.
+				// Only the iOS app has touch steering, touch buttons, and haptics.
+				{ MENU_ITEM_STEERING, "Steering:", "Drag the ship, or steer it with a stick." },
 				{ MENU_ITEM_TOUCH_BUTTONS, "Buttons:", "Put the in-level buttons on the left or the right." },
 				{ MENU_ITEM_HAPTICS, "Haptics:", "Feel pickups, armor hits, and the loss of your ship." },
 #endif
@@ -274,8 +276,14 @@ void setupMenu(void)
 				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, scaling_mode_names[scaling_mode], normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
 				break;
 
+			case MENU_ITEM_STEERING:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, touchStick ? "Stick" : "Drag", normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
 			case MENU_ITEM_TOUCH_BUTTONS:
-				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, touchButtonsRight ? "Right" : "Left", normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				// Show the side that the buttons are on. With a stick, that's
+				// the left if touchButtonsRight is true.
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, touchButtonsRight != touchStick ? "Right" : "Left", normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
 				break;
 
 			case MENU_ITEM_HAPTICS:
@@ -401,6 +409,7 @@ void setupMenu(void)
 									case MENU_ITEM_DISPLAY:
 									case MENU_ITEM_SCALER:
 									case MENU_ITEM_SCALING_MODE:
+									case MENU_ITEM_STEERING:
 									case MENU_ITEM_TOUCH_BUTTONS:
 									case MENU_ITEM_HAPTICS:
 									{
@@ -554,6 +563,13 @@ void setupMenu(void)
 					menuParents[MENU_GRAPHICS] = currentMenu;
 					currentMenu = MENU_GRAPHICS;
 					selectedMenuItemIndexes[currentMenu] = 0;
+					break;
+				}
+				case MENU_ITEM_STEERING:
+				{
+					JE_playSampleNum(S_SELECT);
+
+					touchStick = !touchStick;
 					break;
 				}
 				case MENU_ITEM_TOUCH_BUTTONS:

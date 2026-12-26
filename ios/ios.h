@@ -18,10 +18,13 @@ void ios_init_window(SDL_Window *window);
 // refreshing, as when the app is in the background.
 bool ios_wait_frame(double *time);
 
-// Gives how far, in game pixels, the ship should move this tick to follow the
-// finger that drags it, and keeps what's left for later ticks. The limits are
-// how far the ship can go in each direction; a drag past one is forgotten.
-// Call it once every tick of a level.
+// Gives how far, in game pixels, the steering finger moves the ship this tick.
+// With the Steering setting at Drag, the distance is how far the ship moves
+// this tick to follow the finger, and the function keeps the rest of the drag
+// for later ticks. The limits are how far the ship can go in each direction; a
+// drag past one is forgotten. With the setting at Stick, the distance is the
+// ship's speed, which increases with the finger's distance from the stick's
+// center. Call it once every tick of a level.
 void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, int *dy);
 
 // Returns true while a finger holds the special button, which fires the
@@ -30,10 +33,12 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 // every tick of a level.
 bool ios_touch_special_held(void);
 
-// Returns true while the main weapons are on. A tap on the fire button turns
-// them off, and a steering finger then moves the ship without firing. Always
-// returns true while the app hides the fire button. Call it once every tick
-// of a level.
+// Returns true while the steering finger fires the main weapons. With the
+// Steering setting at Drag, a tap on the fire button turns them off, and the
+// finger then moves the ship without firing. With the setting at Stick, the
+// finger never fires them, and the fire button presses the fire key instead.
+// Always returns true while the app hides the fire button. Call it once every
+// tick of a level.
 bool ios_touch_fire_on(void);
 
 // Turns the main weapons back on. Call it when a level starts.

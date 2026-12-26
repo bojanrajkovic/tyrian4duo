@@ -22,6 +22,7 @@ targetTemplates:
       - path: scene.m
       - path: touch.c
       - path: finger.c
+      - path: stick.c
       - path: saves.m
       - path: savesync.c
       - path: replay.c

@@ -136,6 +136,24 @@ Setup has a Buttons setting that puts the buttons shown in a level on the left
 or the right, for steering with either thumb. The MENU button stays at the top
 left in a wide window.
 
+Setup has a Steering setting with two choices, Drag and Stick. Drag is the
+steering that the table describes. With Stick, the first finger that touches
+the screen outside the buttons is a stick. A ring appears under the finger.
+The farther the finger moves from the ring's center, the faster the ship
+moves in that direction, up to 5 pixels a tick, the keyboard's top speed.
+The ring follows a finger that moves past its edge. The ship stops when the
+finger lifts. The main weapons fire only while a finger holds the FIRE
+button.
+
+With Stick, the level's buttons form a cluster. The FIRE button is in one
+corner, and the other buttons are in a band along two of its sides. The
+cluster covers a lower corner of the playfield. In a tall window that shows
+the whole picture, the cluster is under the picture. Changing the Steering
+setting moves the buttons to the other side. By default, they're on the left
+with Drag and on the right with Stick, where a game controller has its
+buttons. ios/stick_test.c tests the cluster's shapes and the stick's speeds.
+Its first lines give the command to run it.
+
 An iPhone plays a haptic when the ship picks something up, takes a hit to its
 armor, or is lost. The Haptics setting in Setup turns haptics off.
 

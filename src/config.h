@@ -185,6 +185,12 @@ extern JE_byte gameSpeed;
 // steers with the left thumb.
 extern bool touchButtonsRight;
 
+// On iOS, whether a level's steering finger is a stick that sets the ship's
+// speed, with a fire button to hold. Otherwise the finger drags the ship and
+// fires. With a stick, the level's buttons go on the left if
+// touchButtonsRight is true and on the right if it's false.
+extern bool touchStick;
+
 // On iOS, whether the device plays a haptic when the ship picks something up,
 // takes a hit to its armor, or is lost.
 extern bool hapticsEnabled;
