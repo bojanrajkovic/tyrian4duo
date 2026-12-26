@@ -85,7 +85,11 @@ simulator.
 
 The iOS app has no Graphics menu and no software scalers: the renderer enlarges
 the picture to fit the window at 4:3. On tvOS the picture is 8:5, with square
-pixels, so it fills more of a TV's width. The app always plays at Pentium
+pixels, so it fills more of a TV's width. The tvOS app's Setup menu has a
+Picture setting with two choices, Sharp and Smooth. Sharp shows the game's
+pixels as squares. Smooth runs the hq4x scaler, which rounds the pixels'
+edges, before the renderer enlarges the picture. The scaler takes about 7 ms a
+frame on an Apple TV 4K (1st generation). The app always plays at Pentium
 detail, so the in-game menu has no detail setting. The fastest game speed the menu offers
 is Normal. The app offers only the one-player modes, and its Options menus
 leave out the joystick, keyboard, and mouse settings.

@@ -114,6 +114,7 @@ void setupMenu(void)
 		MENU_ITEM_SOUND_VOLUME,
 		MENU_ITEM_TOUCH_BUTTONS,
 		MENU_ITEM_HAPTICS,
+		MENU_ITEM_PICTURE,
 	} MenuItemId;
 
 	typedef enum
@@ -152,6 +153,9 @@ void setupMenu(void)
 				// Only the iOS app has touch buttons and haptics.
 				{ MENU_ITEM_TOUCH_BUTTONS, "Buttons:", "Put the in-level buttons on the left or the right." },
 				{ MENU_ITEM_HAPTICS, "Haptics:", "Feel pickups, armor hits, and the loss of your ship." },
+#endif
+#ifdef __TVOS__
+				{ MENU_ITEM_PICTURE, "Picture:", "Show pixels with sharp or smoothed edges." },
 #endif
 				// { MENU_ITEM_DESTRUCT, "Destruct", "Play a bonus mini-game." },
 				{ MENU_ITEM_DONE, "Done", "Return to the main menu." },
@@ -276,6 +280,10 @@ void setupMenu(void)
 
 			case MENU_ITEM_HAPTICS:
 				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, hapticsEnabled ? "On" : "Off", normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
+			case MENU_ITEM_PICTURE:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, scaler == 0 ? "Sharp" : "Smooth", normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
 				break;
 
 			case MENU_ITEM_MUSIC_VOLUME:
@@ -560,6 +568,16 @@ void setupMenu(void)
 					JE_playSampleNum(S_SELECT);
 
 					hapticsEnabled = !hapticsEnabled;
+					break;
+				}
+				case MENU_ITEM_PICTURE:
+				{
+					JE_playSampleNum(S_SELECT);
+
+					// The tvOS app compiles in two scalers, None and hq4x, so the
+					// next scaler is the other one.
+					if (!init_scaler((scaler + 1) % scalers_count))
+						exit(EXIT_FAILURE);
 					break;
 				}
 				case MENU_ITEM_SOUND:

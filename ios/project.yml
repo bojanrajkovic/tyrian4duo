@@ -140,6 +140,9 @@ targets:
     platform: tvOS
     sources:
       - path: AssetsTV.xcassets
+      # Implements hq4x, which the Picture setting runs when set to Smooth.
+      # Only the tvOS app has a Picture setting.
+      - path: ../src/video_scale_hqNx.c
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image

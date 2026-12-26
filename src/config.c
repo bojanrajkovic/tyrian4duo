@@ -240,14 +240,21 @@ bool load_opentyrian_config(void)
 	section = config_find_section(config, "video", NULL);
 	if (section != NULL)
 	{
-		// An iOS app has one way to fill its window, so these aren't settings there.
+		// An iOS app has one way to fill its window, so fullscreen and
+		// scaling_mode aren't settings there.
 #ifndef __IPHONEOS__
 		config_get_int_option(section, "fullscreen", &fullscreen_display);
-		
+#endif
+
+		// The tvOS app also reads the scaler, because its Picture setting
+		// switches between two scalers.
+#if !defined(__IPHONEOS__) || defined(__TVOS__)
 		const char *scaler;
 		if (config_get_string_option(section, "scaler", &scaler))
 			set_scaler_by_name(scaler);
-		
+#endif
+
+#ifndef __IPHONEOS__
 		const char *scaling_mode;
 		if (config_get_string_option(section, "scaling_mode", &scaling_mode))
 			set_scaling_mode_by_name(scaling_mode);
