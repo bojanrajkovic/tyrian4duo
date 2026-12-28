@@ -35,8 +35,8 @@ int orientation_turns(int window, int device);
 // the opposite landscape orientation. The app asks the system to lock the
 // window's orientation while this function returns true. `turns` is the value
 // that orientation_turns returned for this screen. While `turns` is -1 the
-// function returns false, because the app computes `turns` from an unlocked
-// window.
+// function returns false, because the app can compute `turns` only from an
+// unlocked window.
 bool orientation_keep_locked(int window, int device, int turns);
 
 #endif

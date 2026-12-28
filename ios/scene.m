@@ -37,8 +37,8 @@ static int window_turns = -1;
 // The size of the window that the two variables above describe.
 static CGSize described_window;
 
-// The system turns an unlocked window to match the device well within this
-// time after the device turns.
+// After the device turns, the system turns an unlocked window to match it
+// well within this time.
 static const int64_t settle_time = NSEC_PER_SEC / 2;
 
 // Tells the system to read prefersInterfaceOrientationLocked from the root

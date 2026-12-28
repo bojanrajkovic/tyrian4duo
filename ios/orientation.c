@@ -26,8 +26,8 @@ bool orientation_keep_locked(int window, int device, int turns)
 	if (w < 0 || w % 2 == 0)
 		return false;  // The app never locks a portrait window.
 
-	// The app computes `turns` from an unlocked window, so it leaves the
-	// window unlocked until then.
+	// The app hasn't computed `turns` yet, so leave the window unlocked.
+	// orientation.h says why.
 	if (turns < 0)
 		return false;
 
