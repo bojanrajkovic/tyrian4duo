@@ -23,6 +23,10 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   shows the special weapon. A button appears only while it does something.
   LEFT and RIGHT, for example, each appear only when the ship has a sidekick
   on that side.
+- **Shield and armor on the ship.** The ship's outline is blue while the ship
+  has shield, and brighter with more shield. Once the shield is gone, the
+  outline shows the armor, from yellow at full armor down to dark red. The
+  panel's shield and armor bars stay dark.
 - **Weapons off.** The FIRE button turns the main weapons off and on. With
   them off, you can keep dodging while the generator recharges the shield.
 - **Steer with a stick.** A setting replaces the drag with a stick that

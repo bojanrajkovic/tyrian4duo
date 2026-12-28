@@ -132,6 +132,12 @@ void blit_sprite2x2_darken(SDL_Surface *, int x, int y, Sprite2_array, unsigned 
 void blit_sprite2x2_filter(SDL_Surface *, int x, int y, Sprite2_array, unsigned int index, Uint8 filter);
 void blit_sprite2x2_filter_clip(SDL_Surface *, int x, int y, Sprite2_array, unsigned int index, Uint8 filter);
 
+// Draws `color` on each of the sprite's opaque pixels and on the eight pixels
+// around each one. A caller that then draws the sprite at the same place
+// leaves a line of `color`, one pixel wide, around the sprite.
+void blit_sprite2_outline(SDL_Surface *, int x, int y, Sprite2_array, unsigned int index, Uint8 color);
+void blit_sprite2x2_outline(SDL_Surface *, int x, int y, Sprite2_array, unsigned int index, Uint8 color);
+
 void JE_loadMainShapeTables(const char *shpfile);
 void free_main_shape_tables(void);
 

@@ -1046,8 +1046,35 @@ void JE_setupExplosionLarge(JE_boolean enemyGround, JE_byte exploNum, JE_integer
 	}
 }
 
+Uint8 ship_outline_color(int shield, int armor)
+{
+	// The bars show at most 28 points. Palette row 0x90 goes from dim blue
+	// to white, and row 0x70 goes from dark red to yellow.
+	if (shield > 0)
+		return 0x90 | (4 + (MIN(shield, 28) * 11 + 14) / 28);
+	return 0x70 | (3 + (MIN(armor, 28) * 9 + 14) / 28);
+}
+
+void JE_blankShieldArmorDisplays(void)
+{
+	fill_rectangle_xy(VGAScreen, 270, 137, 278, 194, 0);
+	fill_rectangle_xy(VGAScreen, 307, 137, 315, 194, 0);
+
+	// The SHIELD and ARMOR labels are the only green pixels between the bars.
+	for (int y = 132; y <= 185; ++y)
+	{
+		Uint8 *const row = (Uint8 *)VGAScreen->pixels + y * VGAScreen->pitch;
+		for (int x = 280; x <= 305; ++x)
+			if ((row[x] & 0xf0) == 0xc0)
+				row[x] = 0;
+	}
+}
+
 void JE_wipeShieldArmorBars(void)
 {
+	if (SHIP_OUTLINE_SHOWS_STATUS)
+		return;
+
 	if (!twoPlayerMode || galagaMode)
 	{
 		fill_rectangle_xy(VGAScreenSeg, 270, 137, 278, 194 - player[0].shield * 2, 0);
@@ -1152,6 +1179,9 @@ bool modeButtonFiresSpecial(void)
 
 void JE_drawShield(void)
 {
+	if (SHIP_OUTLINE_SHOWS_STATUS)
+		return;
+
 	if (twoPlayerMode && !galagaMode)
 	{
 		for (uint i = 0; i < COUNTOF(player); ++i)
@@ -1173,6 +1203,9 @@ void JE_drawArmor(void)
 	for (uint i = 0; i < COUNTOF(player); ++i)
 		if (player[i].armor > 28)
 			player[i].armor = 28;
+
+	if (SHIP_OUTLINE_SHOWS_STATUS)
+		return;
 
 	if (twoPlayerMode && !galagaMode)
 	{

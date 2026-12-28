@@ -4355,6 +4355,23 @@ redo:
 		}
 		else
 		{
+			if (SHIP_OUTLINE_SHOWS_STATUS)
+			{
+				// Draw the outline before the ship, so the ship is on top. A
+				// ship is one 2x2 sprite, or two 2x2 sprites side by side.
+				const Uint8 color = ship_outline_color(this_player->shield, this_player->armor);
+				if (shipGr_ == 0 || shipGr_ == 1)
+				{
+					const unsigned int left = shipGr_ == 0 ? ship_sprite + 13 : 220, right = shipGr_ == 0 ? ship_sprite + 51 : 222;
+					blit_sprite2x2_outline(VGAScreen, this_player->x - 17, this_player->y - 7, *shipGrPtr_, left, color);
+					blit_sprite2x2_outline(VGAScreen, this_player->x + 7, this_player->y - 7, *shipGrPtr_, right, color);
+				}
+				else
+				{
+					blit_sprite2x2_outline(VGAScreen, this_player->x - 5, this_player->y - 7, *shipGrPtr_, ship_sprite, color);
+				}
+			}
+
 			if (shipGr_ == 0)
 			{
 				blit_sprite2x2(VGAScreen, this_player->x - 17, this_player->y - 7, *shipGrPtr_, ship_sprite + 13);

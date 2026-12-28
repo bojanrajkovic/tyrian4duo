@@ -336,6 +336,25 @@ void JE_tyrianHalt(JE_byte code); /* This ends the game */
 void JE_specialComplete(JE_byte playernum, JE_byte specialType);
 void JE_doSpecialShot(JE_byte playernum, uint *armor, uint *shield);
 
+// True in a one-player game in the iOS and tvOS apps. The game then shows the
+// player's shield and armor as the colour of the ship's outline, and leaves
+// the panel's shield and armor bars dark.
+#ifdef __IPHONEOS__
+#define SHIP_OUTLINE_SHOWS_STATUS (!twoPlayerMode)
+#else
+#define SHIP_OUTLINE_SHOWS_STATUS false
+#endif
+
+// Returns the outline colour for a ship that has `shield` shield points and
+// `armor` armor points. The outline is blue while any shield is left, and
+// brighter with more shield. With no shield left, the outline is yellow at
+// full armor and dark red when the armor is almost gone.
+Uint8 ship_outline_color(int shield, int armor);
+
+// Blanks the shield and armor bars and their labels in the level's panel
+// picture.
+void JE_blankShieldArmorDisplays(void);
+
 void JE_wipeShieldArmorBars(void);
 JE_byte JE_playerDamage(JE_byte temp, Player *);
 

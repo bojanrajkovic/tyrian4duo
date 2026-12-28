@@ -939,6 +939,8 @@ start_level_first:
 	}
 	
 	JE_loadPic(VGAScreen, twoPlayerMode ? 6 : 3, false);
+	if (SHIP_OUTLINE_SHOWS_STATUS)
+		JE_blankShieldArmorDisplays();
 
 	JE_drawOptions();
 

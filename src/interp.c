@@ -237,6 +237,9 @@ static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
 	case INTERP_OP_SPRITE2_FILTER_CLIP:
 		blit_sprite2_filter_clip(surface, x, y, sprite2s, drawing->b, drawing->c);
 		break;
+	case INTERP_OP_SPRITE2_OUTLINE:
+		blit_sprite2_outline(surface, x, y, sprite2s, drawing->b, drawing->c);
+		break;
 	case INTERP_OP_PIXELS:
 		// Runs of pixels: offset, length, then the pixels.
 		for (const Uint8 *run = drawing->data, *end = run + drawing->a; run < end; )
@@ -309,6 +312,9 @@ static SDL_Rect bounds(const Drawing *drawing, int x, int y)
 	case INTERP_OP_SPRITE2_FILTER:
 	case INTERP_OP_SPRITE2_FILTER_CLIP:
 		rect = (SDL_Rect){ x, y, 12, sprite2_height(drawing->data, drawing->b) };
+		break;
+	case INTERP_OP_SPRITE2_OUTLINE:
+		rect = (SDL_Rect){ x - 1, y - 1, 12 + 2, sprite2_height(drawing->data, drawing->b) + 2 };
 		break;
 	case INTERP_OP_CLEAR:
 	case INTERP_OP_FILTER_SCREEN:

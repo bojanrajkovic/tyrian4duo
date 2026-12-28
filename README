@@ -93,6 +93,14 @@ frame on an Apple TV 4K (1st generation). The app always plays at Pentium
 detail, so the in-game menu has no detail setting. The fastest game speed the menu offers
 is Normal. The app offers only the one-player modes, and its Options menus
 leave out the joystick, keyboard, and mouse settings.
+In a level, the app draws an outline around the ship, and the outline's colour
+shows the ship's shield and armor. The panel's shield and armor bars stay
+dark. The outline is blue while the ship has any shield, and brighter with
+more shield points. So a weak shield at full strength has a dimmer outline
+than a strong one. With no shield left, the outline shows the armor. It's
+yellow at full armor, and it turns orange, red, and then dark red as the armor
+runs out. A level that tints the whole playfield one colour tints the outline
+too, so only the outline's brightness shows how much shield or armor is left.
 The iOS app declares itself a game, so iOS turns on Game Mode while the app is
 open. Game Mode reduces background activity and polls Bluetooth controllers
 more often.

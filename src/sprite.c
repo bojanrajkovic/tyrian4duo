@@ -688,6 +688,32 @@ void blit_sprite2_darken(SDL_Surface *surface, int x, int y, Sprite2_array sprit
 	}
 }
 
+void blit_sprite2_outline(SDL_Surface *surface, int x, int y, Sprite2_array sprite2s, unsigned int index, Uint8 color)
+{
+	interp_record(INTERP_OP_SPRITE2_OUTLINE, surface, x, y, sprite2s.data, sprite2s.size, index, color);
+
+	assert(surface->format->BitsPerPixel == 8);
+
+	const Uint8 *data = sprite2s.data + SDL_SwapLE16(((Uint16 *)sprite2s.data)[index - 1]);
+
+	for (; *data != 0x0f; ++data)
+	{
+		x += *data & 0x0f;                         // second nibble: transparent pixel count
+		unsigned int count = (*data >> 4) & 0x0f;  // first nibble: opaque pixel count
+
+		if (count == 0) // move to next pixel row
+		{
+			y += 1;
+			x -= 12;
+		}
+
+		for (; count > 0; --count, ++data, ++x)
+			for (int row = MAX(y - 1, 0); row <= MIN(y + 1, surface->h - 1); ++row)
+				for (int column = MAX(x - 1, 0); column <= MIN(x + 1, surface->w - 1); ++column)
+					((Uint8 *)surface->pixels)[row * surface->pitch + column] = color;
+	}
+}
+
 // does not clip on left or right edges of surface
 void blit_sprite2_filter(SDL_Surface *surface, int x, int y, Sprite2_array sprite2s, unsigned int index, Uint8 filter)
 {
@@ -811,6 +837,14 @@ void blit_sprite2x2_filter(SDL_Surface *surface, int x, int y, Sprite2_array spr
 	blit_sprite2_filter(surface, x + 12, y,      sprite2s, index + 1, filter);
 	blit_sprite2_filter(surface, x,      y + 14, sprite2s, index + 19, filter);
 	blit_sprite2_filter(surface, x + 12, y + 14, sprite2s, index + 20, filter);
+}
+
+void blit_sprite2x2_outline(SDL_Surface *surface, int x, int y, Sprite2_array sprite2s, unsigned int index, Uint8 color)
+{
+	blit_sprite2_outline(surface, x,      y,      sprite2s, index, color);
+	blit_sprite2_outline(surface, x + 12, y,      sprite2s, index + 1, color);
+	blit_sprite2_outline(surface, x,      y + 14, sprite2s, index + 19, color);
+	blit_sprite2_outline(surface, x + 12, y + 14, sprite2s, index + 20, color);
 }
 
 void blit_sprite2x2_filter_clip(SDL_Surface *surface, int x, int y, Sprite2_array sprite2s, unsigned int index, Uint8 filter)
