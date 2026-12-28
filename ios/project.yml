@@ -131,10 +131,17 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         # The game's screen is wider than it is tall, so the app stays in
         # landscape. On iPad and on iPhone Duo's inner screen, the system
-        # turns the window with the device whatever orientations this key
-        # lists, so ios/scene.m also asks the system to lock a landscape
-        # window's orientation.
+        # turns the window with the device regardless of the orientations in
+        # the two keys below, so ios/scene.m also asks the system to lock a
+        # landscape window's orientation.
         UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # For an app that runs on iPad, App Store Connect requires this key
+        # to list all four orientations.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
   OpenTyrian2000TV:
