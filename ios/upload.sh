@@ -30,5 +30,9 @@ xcodebuild archive -quiet -project OpenTyrian2000.xcodeproj -scheme OpenTyrian20
 	-archivePath "$archive" -derivedDataPath build/upload/derived \
 	-allowProvisioningUpdates
 
+# Xcode copies the app with rsync and needs the one that macOS ships. With
+# another rsync first in PATH, such as Homebrew's, the export stops with
+# "Copy failed".
+PATH="/usr/bin:$PATH" \
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$export" \
 	-exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates
