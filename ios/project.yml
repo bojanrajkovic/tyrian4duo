@@ -128,12 +128,11 @@ targets:
         GCSupportsGameMode: true
         # Lets an iPhone with a 120 Hz display refresh faster than 60 Hz.
         CADisableMinimumFrameDurationOnPhone: true
-        # The picture is laid out again for any window size, so every
-        # orientation works. iPad and iPhone Duo's inner display rotate and
-        # resize the window whatever is listed here.
+        # The game's screen is wider than it is tall, so the app stays in
+        # landscape. iPad and iPhone Duo's inner display rotate and resize
+        # the window whatever is listed here. The app uses the landscape
+        # layout in a tall window too.
         UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
   OpenTyrian2000TV:

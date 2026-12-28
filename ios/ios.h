@@ -89,10 +89,11 @@ void ios_touch_poll(void);
 // that the screen keyboard covers.
 float ios_window_edges(SDL_Window *window, float *top, float *left, float *bottom, float *right, float *keyboard);
 
-// Moves the picture to where it belongs in a window of the given size, in
-// pixels, and lays the buttons out around it. In a tall window the picture
-// goes to the top, which leaves the rest for thumbs.
-int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h);
+// Shrinks the picture to end above the screen keyboard, and lays the buttons
+// out around the picture. `picture` is the rectangle where the window shows
+// the game's screen. `output_w` and `output_h` are the window's size in the
+// renderer's output pixels.
+void ios_layout(SDL_Rect *picture, int output_w, int output_h);
 
 // Draws the on-screen buttons over the frame the renderer is about to present.
 void ios_touch_draw(SDL_Renderer *renderer);

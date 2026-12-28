@@ -68,9 +68,6 @@ static float pixels_per_point = 1;
 static const float STICK_RADIUS = 40;
 enum { STICK_MAX_SPEED = 5, STICK_DISC_CORNERS = 40 };
 
-// Buttons that may cover the picture are drawn so that it shows through them.
-// The others are drawn in the colors of the game's status panel.
-static bool buttons_overlap_picture = true;
 static SDL_FingerID button_finger[BUTTON_COUNT];
 
 static bool dragging;
@@ -216,21 +213,11 @@ static void place_cluster(float corner_x, float corner_y, bool at_right, float s
 	button_rects[BUTTON_FIRE] = (SDL_FRect){ cluster.x, cluster.y, fire, fire };
 }
 
-// The game's screen during a level: the playfield with the bar under it, and
-// the two halves of the status panel at its right.
-static const SDL_Rect playfield_src = { 0, 0, 264, 200 };
-static const SDL_Rect panel_src[2] = { { 264, 0, 56, 110 }, { 264, 110, 56, 90 } };
+// The playfield is the left 264 of the game screen's 320 columns.
+enum { PLAYFIELD_W = 264 };
 
-// The whole status panel, and a part of it that contains only the texture
-// that fills the panel's unused space.
-static const SDL_Rect panel_whole = { 264, 0, 56, 200 };
-static const SDL_Rect panel_filler = { 282, 100, 34, 10 };
-
-int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
+void ios_layout(SDL_Rect *picture, int output_w, int output_h)
 {
-	SDL_Rect *const picture = &pieces[0].dst;
-	int piece_count = 1;
-
 	float top, left, bottom, right, keyboard;
 	const float scale = ios_window_edges(main_window, &top, &left, &bottom, &right, &keyboard);
 	const SDL_FRect safe = { left * scale, top * scale, output_w - (left + right) * scale, output_h - (top + bottom) * scale };
@@ -264,12 +251,6 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK, BUTTON_REAR_MODE,
 		special_shown ? BUTTON_SPECIAL : BUTTON_FIRE, special_shown ? BUTTON_FIRE : BUTTON_COUNT,
 	};
-	const int *const extra = &order[3];  // the fourth and fifth places, for the fire and special buttons
-
-	buttons_overlap_picture = true;
-
-	if (output_h > output_w)
-		picture->y = safe.y;
 
 	// Shrink the picture to end above the screen keyboard, so that the name
 	// being typed and the buttons under it stay in view.
@@ -282,176 +263,48 @@ int ios_layout(VideoPiece pieces[VIDEO_MAX_PIECES], int output_w, int output_h)
 		picture->h = room;
 	}
 
-	if (output_h > output_w)
-	{
+	// A column at the left: the menu button at the top, the others stacked up
+	// from the bottom. It's centered in the bar beside the picture when the
+	// bar is wide enough, and otherwise sits at the picture's left edge,
+	// where it covers the least of the playfield. Like the picture, the
+	// column ignores the safe area at the top and sides. On a phone, the
+	// status bar's clock and icons are at the right end of the top edge, away
+	// from the menu button.
+	const bool beside = picture->x >= size + 2 * gap;
+	const float x = beside ? (picture->x - size) / 2 : picture->x + gap;
+	const float playfield_right = picture->x + picture->w * PLAYFIELD_W / 320.f;
 
-		// The size of a game pixel if the playfield alone fills the width.
-		const float pixel_w = safe.w / playfield_src.w;
-		const float pixel_h = pixel_w * picture->h * pieces[0].src.w / (picture->w * pieces[0].src.h);
+	// With touchButtonsRight set, the stack goes at the right: in the bar
+	// there, or at the playfield's right edge, where the status panel
+	// begins.
+	float stack_x = x;
+	if (touchButtonsRight)
+		stack_x = beside ? output_w - x - size : playfield_right - gap - size;
 
-		// The status panel then goes under the playfield, in a space that is
-		// `deck` pixels high.
-		const float deck = safe.h - playfield_src.h * pixel_h;
+	// Over the picture, the lowest button ends half a gap above row 184 of
+	// the game's screen, where the bar under the playfield starts.
+	const float above_bar = picture->y + picture->h * 184 / 200.f - gap / 2;
 
-		// In a level the whole picture leaves most of a tall window empty.
-		// Half size is the smallest at which the panel's text can be read.
-		if (mouseRelativeEnabled && (deck - 2 * gap) / (panel_src[0].h * pixel_h) >= 0.5f)
-		{
-			pieces[0].src = playfield_src;
-			*picture = (SDL_Rect){ safe.x, safe.y, safe.w, playfield_src.h * pixel_h };
-			const int below = picture->y + picture->h;
+	// Each button has a gap under it, so the lowest button ends one gap
+	// above `stack_bottom`.
+	float stack_bottom = safe.y + safe.h;
+	if (!beside)
+		stack_bottom = SDL_min(stack_bottom, above_bar) + gap;
 
-			// The panel is at the window's right edge, as it is on the game's
-			// screen, and the buttons are at the left edge, for the thumb
-			// that isn't steering. touchButtonsRight swaps the two.
-			int panel_w;
-			if (deck >= panel_whole.h * pixel_h)
-			{
-				// The whole panel fits at the playfield's pixel size. It runs
-				// down the edge from the bar under the playfield.
-				panel_w = panel_whole.w * pixel_w;
-				const int panel_x = touchButtonsRight ? safe.x : safe.x + safe.w - panel_w;
-				pieces[1] = (VideoPiece){ panel_whole, { panel_x, below, panel_w, panel_whole.h * pixel_h } };
-				piece_count = 2;
-			}
-			else
-			{
-				// The panel's halves go side by side with no gap between
-				// them, as tall as `deck` allows.
-				const float panel = SDL_min(1, deck / (panel_src[0].h * pixel_h));
-				const int half_w = panel_src[0].w * pixel_w * panel;
-				panel_w = 2 * half_w;
-				const int panel_x = touchButtonsRight ? safe.x : safe.x + safe.w - panel_w;
-				for (int i = 0; i < 2; ++i)
-					pieces[1 + i] = (VideoPiece){ panel_src[i], { panel_x + i * half_w, below, half_w, panel_src[i].h * pixel_h * panel } };
+	button_rects[BUTTON_MENU] = (SDL_FRect){ x, gap, size, size };
+	for (int i = 0; i < 4; ++i)
+		button_rects[order[i]] = (SDL_FRect){ stack_x, stack_bottom - (i + 1) * (size + gap), size, size };
 
-				// The second half is shorter than the first, so the corner
-				// under it is empty. The layout fills that corner with two
-				// rows of `panel_filler`. Each row is one whole copy and a
-				// second copy cropped to the width that is left. The layout
-				// leaves the corner empty in a two-player level, because the
-				// game draws a sidekick's display where `panel_filler` is.
-				const SDL_Rect corner = { panel_x + half_w, below + pieces[2].dst.h, half_w, pieces[1].dst.h - pieces[2].dst.h };
-				const int copy_w = panel_filler.w * half_w / panel_src[0].w;
-				for (int row = 0; row < 2 && !twoPlayerMode; ++row)
-				{
-					const int y = corner.y + row * (corner.h / 2), h = row ? corner.h - corner.h / 2 : corner.h / 2;
-					pieces[3 + 2 * row] = (VideoPiece){ panel_filler, { corner.x, y, copy_w, h } };
-					pieces[4 + 2 * row] = (VideoPiece){
-						{ panel_filler.x, panel_filler.y, panel_src[0].w - panel_filler.w, panel_filler.h },
-						{ corner.x + copy_w, y, corner.w - copy_w, h } };
-				}
-				piece_count = twoPlayerMode ? 3 : 7;
-			}
+	// A fifth button in the column would reach the menu button on a phone,
+	// so it goes beside the lowest button, on the side toward the middle of
+	// the screen.
+	if (order[4] != BUTTON_COUNT)
+		button_rects[order[4]] = (SDL_FRect){ stack_x + (stack_x < output_w / 2.f ? 1 : -1) * (size + gap), stack_bottom - (size + gap), size, size };
 
-			if (stick)
-			{
-				// The cluster covers a lower corner of the playfield, and the
-				// menu button covers the playfield's top left corner.
-				button_rects[BUTTON_MENU] = (SDL_FRect){ safe.x + gap, picture->y + gap, size, size };
-				place_cluster(cluster_at_right ? safe.x + safe.w - gap : safe.x + gap, picture->y + picture->h * 184 / 200.f - gap / 2,
-				              cluster_at_right, 1.2f * size, special_shown);
-				return piece_count;
-			}
-
-			// The sidekick, mode, and menu buttons go in two rows of two under
-			// the playfield's bar,
-			// as large as the space beside the panel allows, up to one and
-			// a half times their usual size. The fire and special buttons go
-			// in a third row under them or a third column beside them,
-			// whichever leaves the buttons larger.
-			const float beside_panel = safe.w - panel_w;
-			const float two_rows = SDL_min(1.5f * size, (deck - 3 * gap) / 2);
-			const float size_2x2 = SDL_min(two_rows, (beside_panel - 3 * gap) / 2);
-			const float size_3x2 = SDL_min(size_2x2, (deck - 4 * gap) / 3);
-			const float size_2x3 = SDL_min(two_rows, (beside_panel - 4 * gap) / 3);
-			const bool third_row = size_3x2 >= size_2x3;
-			const bool third_column = !third_row;
-			const int columns = 2 + third_column;
-			const float button = third_row ? size_3x2 : size_2x3;
-
-			const float pitch = button + gap;
-			const float grid_x = touchButtonsRight ? safe.x + safe.w - columns * pitch : safe.x + gap;
-			const float grid_y = below + gap;
-
-			// A third column goes on the side toward the panel, so that the
-			// other four buttons stay at the edge of the screen.
-			const int block_column = third_column && touchButtonsRight;
-			const int extra_column = third_column && !touchButtonsRight ? 2 : 0;
-
-			static const int block[2][2] = { { BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK }, { BUTTON_REAR_MODE, BUTTON_MENU } };
-			for (int row = 0; row < 2; ++row)
-				for (int column = 0; column < 2; ++column)
-					button_rects[block[row][column]] = (SDL_FRect){ grid_x + (block_column + column) * pitch, grid_y + row * pitch, button, button };
-			for (int i = 0; i < 2; ++i)
-				if (extra[i] != BUTTON_COUNT)
-					button_rects[extra[i]] = (SDL_FRect){ grid_x + (extra_column + third_row * i) * pitch, grid_y + (2 * third_row + third_column * i) * pitch, button, button };
-
-			buttons_overlap_picture = false;
-			return piece_count;
-		}
-
-		// The menu button goes under the picture, and the others in a row
-		// along the bottom, where a thumb rests.
-		const float below = picture->y + picture->h;
-		const int in_row = 4 + special_shown;
-		const float row_x = touchButtonsRight ? safe.x + safe.w - in_row * (size + gap) : safe.x + gap;
-		button_rects[BUTTON_MENU] = (SDL_FRect){ safe.x + gap, below + gap, size, size };
-		for (int i = 0; i < in_row; ++i)
-			button_rects[order[i]] = (SDL_FRect){ row_x + i * (size + gap), safe.y + safe.h - gap - size, size, size };
-
-		// The cluster replaces the row and goes in a bottom corner of the screen.
-		if (stick)
-			place_cluster(cluster_at_right ? safe.x + safe.w - gap : safe.x + gap, safe.y + safe.h - gap, cluster_at_right, size, special_shown);
-	}
-	else
-	{
-		// A column at the left: the menu button at the top, the others
-		// stacked up from the bottom. It's centered in the bar beside the
-		// picture when the bar is wide enough, and otherwise sits at the
-		// picture's left edge, where it covers the least of the playfield.
-		// Like the picture, the column ignores the safe area at the top and
-		// sides. On a phone, the status bar's clock and icons are at the
-		// right end of the top edge, away from the menu button.
-		const bool beside = picture->x >= size + 2 * gap;
-		const float x = beside ? (picture->x - size) / 2 : picture->x + gap;
-
-		// With touchButtonsRight set, the stack goes at the right: in the bar
-		// there, or at the playfield's right edge, where the status panel
-		// begins.
-		float stack_x = x;
-		if (touchButtonsRight)
-			stack_x = beside ? output_w - x - size : picture->x + picture->w * playfield_src.w / 320.f - gap - size;
-
-		// Each button has a gap under it, so the lowest button ends one gap
-		// above `bottom`. Over the picture, the lowest button ends half a
-		// gap above row 184 of the game's screen, where the bar under the
-		// playfield starts.
-		float bottom = safe.y + safe.h;
-		if (!beside)
-			bottom = SDL_min(bottom, picture->y + picture->h * 184 / 200.f - gap / 2) + gap;
-
-		button_rects[BUTTON_MENU] = (SDL_FRect){ x, gap, size, size };
-		for (int i = 0; i < 4; ++i)
-			button_rects[order[i]] = (SDL_FRect){ stack_x, bottom - (i + 1) * (size + gap), size, size };
-
-		// A fifth button in the column would reach the menu button on a phone,
-		// so it goes beside the lowest button, on the side toward the middle of
-		// the screen.
-		if (order[4] != BUTTON_COUNT)
-			button_rects[order[4]] = (SDL_FRect){ stack_x + (stack_x < output_w / 2.f ? 1 : -1) * (size + gap), bottom - (size + gap), size, size };
-
-		// The cluster replaces the column. It covers a lower corner of the
-		// playfield and ends half a gap above the bar under the playfield.
-		if (stick)
-		{
-			const float playfield_right = picture->x + picture->w * playfield_src.w / 320.f;
-			place_cluster(cluster_at_right ? playfield_right - gap : picture->x + gap, picture->y + picture->h * 184 / 200.f - gap / 2,
-			              cluster_at_right, size, special_shown);
-		}
-	}
-
-	return piece_count;
+	// The cluster replaces the column. It covers a lower corner of the
+	// playfield.
+	if (stick)
+		place_cluster(cluster_at_right ? playfield_right - gap : picture->x + gap, above_bar, cluster_at_right, size, special_shown);
 }
 
 static void push_button_key(int button, bool down)
@@ -1096,25 +949,12 @@ void ios_touch_draw(SDL_Renderer *renderer)
 			SDL_SetRenderDrawColor(renderer, ink.r, ink.g, ink.b, ink.a);
 			SDL_RenderDrawLinesF(renderer, outline, count + 1);
 		}
-		else if (buttons_overlap_picture)
+		else
 		{
 			SDL_SetRenderDrawColor(renderer, 255, 255, 255, button_held[i] ? 70 : 25);
 			SDL_RenderFillRectF(renderer, &rect);
 			SDL_SetRenderDrawColor(renderer, ink.r, ink.g, ink.b, ink.a);
 			SDL_RenderDrawRectF(renderer, &rect);
-		}
-		else
-		{
-			// A bronze plate with a dark recess, like the panel's frames.
-			const float edge = rect.w / 16;
-			const SDL_FRect recess = { rect.x + edge, rect.y + edge, rect.w - 2 * edge, rect.h - 2 * edge };
-			ink = button_held[i] ? (SDL_Color){ 255, 236, 160, 255 } : (SDL_Color){ 60, 200, 60, 255 };
-
-			SDL_SetRenderDrawColor(renderer, 132, 112, 88, 255);
-			SDL_RenderFillRectF(renderer, &rect);
-			SDL_SetRenderDrawColor(renderer, button_held[i] ? 56 : 12, button_held[i] ? 44 : 12, button_held[i] ? 24 : 12, 255);
-			SDL_RenderFillRectF(renderer, &recess);
-			SDL_SetRenderDrawColor(renderer, ink.r, ink.g, ink.b, ink.a);
 		}
 
 		// In a level, each button also shows the item it controls.

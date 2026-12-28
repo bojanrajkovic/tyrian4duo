@@ -53,10 +53,7 @@ ScalingMode scaling_mode = SCALE_ASPECT_4_3;
 #else
 ScalingMode scaling_mode = SCALE_INTEGER;
 #endif
-// How the last frame was laid out, for the mouse functions. The whole screen
-// is one piece unless the platform shows it in parts.
-static VideoPiece pieces[VIDEO_MAX_PIECES] = { { { 0, 0, vga_width, vga_height }, { 0, 0, vga_width, vga_height } } };
-static int piece_count = 1;
+static SDL_Rect last_output_rect = { 0, 0, vga_width, vga_height };
 
 SDL_Surface *VGAScreen, *VGAScreenSeg;
 SDL_Surface *VGAScreen2;
@@ -477,47 +474,32 @@ static SDL_Texture *enlarge_texture(SDL_Texture *texture, int factor_x, int fact
 // Shows a texture of any size that holds the picture of `src_surface`.
 static void present(SDL_Texture *texture, SDL_Surface *src_surface)
 {
-	// Decide where the picture goes, and save that for the mouse functions.
-	pieces[0].src = (SDL_Rect){ 0, 0, src_surface->w, src_surface->h };
-	calc_dst_render_rect(src_surface, &pieces[0].dst);
-	piece_count = 1;
-
-	int texture_w, texture_h;
-	SDL_QueryTexture(texture, NULL, NULL, &texture_w, &texture_h);
+	SDL_Rect dst_rect;
+	calc_dst_render_rect(src_surface, &dst_rect);
 
 #ifdef __IPHONEOS__
 	ios_match_screen_scale(main_window);
 
 	int win_w, win_h;
 	SDL_GetRendererOutputSize(main_window_renderer, &win_w, &win_h);
-	piece_count = ios_layout(pieces, win_w, win_h);
+	ios_layout(&dst_rect, win_w, win_h);
 
-	float largest_x = 1, largest_y = 1;
-	for (int i = 0; i < piece_count; ++i)
-	{
-		largest_x = MAX(largest_x, (float)pieces[i].dst.w * src_surface->w / (pieces[i].src.w * texture_w));
-		largest_y = MAX(largest_y, (float)pieces[i].dst.h * src_surface->h / (pieces[i].src.h * texture_h));
-	}
-	texture = enlarge_texture(texture, (int)ceilf(largest_x), (int)ceilf(largest_y));
+	int texture_w, texture_h;
+	SDL_QueryTexture(texture, NULL, NULL, &texture_w, &texture_h);
+	texture = enlarge_texture(texture, MAX(1, (int)ceilf((float)dst_rect.w / texture_w)), MAX(1, (int)ceilf((float)dst_rect.h / texture_h)));
 #endif
 
 	// Clear the window and blit the output texture to it
 	SDL_SetRenderDrawColor(main_window_renderer, 0, 0, 0, 255);
 	SDL_RenderClear(main_window_renderer);
-	SDL_QueryTexture(texture, NULL, NULL, &texture_w, &texture_h);
-	for (int i = 0; i < piece_count; ++i)
-	{
-		// The piece in the texture's pixels.
-		const SDL_Rect src = {
-			pieces[i].src.x * texture_w / src_surface->w, pieces[i].src.y * texture_h / src_surface->h,
-			pieces[i].src.w * texture_w / src_surface->w, pieces[i].src.h * texture_h / src_surface->h,
-		};
-		SDL_RenderCopy(main_window_renderer, texture, &src, &pieces[i].dst);
-	}
+	SDL_RenderCopy(main_window_renderer, texture, NULL, &dst_rect);
 #ifdef __IPHONEOS__
 	ios_touch_draw(main_window_renderer);
 #endif
 	SDL_RenderPresent(main_window_renderer);
+
+	// Save output rect to be used by mouse functions
+	last_output_rect = dst_rect;
 }
 
 static void scale_and_flip(SDL_Surface *src_surface)
@@ -591,46 +573,23 @@ void video_show_fine(SDL_Surface *screen, const Uint8 *playfield, int playfield_
 	present(fine_texture, screen);
 }
 
-// The piece that shows a point of the game's screen, or the first piece.
-static const VideoPiece *piece_at_screen_point(int x, int y)
-{
-	const SDL_Point point = { x, y };
-	for (int i = 0; i < piece_count; ++i)
-		if (SDL_PointInRect(&point, &pieces[i].src))
-			return &pieces[i];
-	return &pieces[0];
-}
-
-// The piece shown at a point of the window, or the first piece.
-static const VideoPiece *piece_at_window_point(int x, int y)
-{
-	const SDL_Point point = { x, y };
-	for (int i = 0; i < piece_count; ++i)
-		if (SDL_PointInRect(&point, &pieces[i].dst))
-			return &pieces[i];
-	return &pieces[0];
-}
-
 /** Maps a specified point in game screen coordinates to window coordinates. */
 void mapScreenPointToWindow(Sint32 *const inout_x, Sint32 *const inout_y)
 {
-	const VideoPiece *piece = piece_at_screen_point(*inout_x, *inout_y);
-	*inout_x = (2 * (*inout_x - piece->src.x) + 1) * piece->dst.w / (2 * piece->src.w) + piece->dst.x;
-	*inout_y = (2 * (*inout_y - piece->src.y) + 1) * piece->dst.h / (2 * piece->src.h) + piece->dst.y;
+	*inout_x = (2 * *inout_x + 1) * last_output_rect.w / (2 * VGAScreen->w) + last_output_rect.x;
+	*inout_y = (2 * *inout_y + 1) * last_output_rect.h / (2 * VGAScreen->h) + last_output_rect.y;
 }
 
 /** Maps a specified point in window coordinates to game screen coordinates. */
 void mapWindowPointToScreen(Sint32 *const inout_x, Sint32 *const inout_y)
 {
-	const VideoPiece *piece = piece_at_window_point(*inout_x, *inout_y);
-	*inout_x = (2 * (*inout_x - piece->dst.x) + 1) * piece->src.w / (2 * piece->dst.w) + piece->src.x;
-	*inout_y = (2 * (*inout_y - piece->dst.y) + 1) * piece->src.h / (2 * piece->dst.h) + piece->src.y;
+	*inout_x = (2 * (*inout_x - last_output_rect.x) + 1) * VGAScreen->w / (2 * last_output_rect.w);
+	*inout_y = (2 * (*inout_y - last_output_rect.y) + 1) * VGAScreen->h / (2 * last_output_rect.h);
 }
 
 /** Scales a distance in window coordinates to game screen coordinates. */
 void scaleWindowDistanceToScreen(float *const inout_x, float *const inout_y)
 {
-	// The first piece holds the playfield, which is what a drag moves across.
-	*inout_x = *inout_x * pieces[0].src.w / pieces[0].dst.w;
-	*inout_y = *inout_y * pieces[0].src.h / pieces[0].dst.h;
+	*inout_x = *inout_x * VGAScreen->w / last_output_rect.w;
+	*inout_y = *inout_y * VGAScreen->h / last_output_rect.h;
 }

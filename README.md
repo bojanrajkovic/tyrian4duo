@@ -6,10 +6,9 @@ lets you play the whole game by touch. The levels, the shop, the story, and the
 data files are the original game's. The fork changes the controls and the way
 the app draws each frame.
 
-I built it for the iPhone Duo, which folds. The app has a layout for the narrow
-outer screen and for the nearly square inner screen, each in portrait and
-landscape. It also runs on other iPhones, and it builds for iPad, though I
-haven't tested it there.
+I built it for the iPhone Duo, which folds. The app runs in landscape, on both
+the narrow outer screen and the nearly square inner screen. It also runs on
+other iPhones, and it builds for iPad, though I haven't tested it there.
 
 The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
 [README](README) says where to get the data and how to build the app.
@@ -40,10 +39,9 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   like a trackpad, and its buttons work the menus. A Picture setting
   smooths the pixels' edges with the hq4x scaler, for when you sit close to
   the TV.
-- **Any shape of screen.** In a wide window the playfield fills the height,
-  and the buttons sit in a column at the picture's left or right edge. In a
-  tall window the playfield fills the width, and the status panel and buttons
-  go underneath.
+- **Folded or unfolded.** The app stays in landscape. On the outer screen the
+  buttons are in a column beside the picture. On the inner screen the picture
+  fills the width, and the buttons cover the edge of the playfield.
 - **Two taps in the shop.** The first tap selects an item, as hovering the
   mouse does on a desktop, and the second tap confirms it.
 - **Hidden game modes still work.** Touch and hold the title screen to open a
