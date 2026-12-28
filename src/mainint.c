@@ -78,6 +78,10 @@ JE_boolean useLastBank; /* See if I want to use the last 16 colors for DisplayTe
 
 bool pause_pressed = false, ingamemenu_pressed = false;
 
+// The message that JE_drawTextWindow drew last. It's on the screen while
+// textErase is above 0.
+static char text_window_message[256];
+
 /* Draws a message at the bottom text window on the playing screen */
 void JE_drawTextWindow(const char *text)
 {
@@ -86,6 +90,7 @@ void JE_drawTextWindow(const char *text)
 
 	textErase = 100;
 	JE_outText(VGAScreenSeg, 20, 190, text, 0, 4);
+	SDL_strlcpy(text_window_message, text, sizeof(text_window_message));
 }
 
 void JE_outCharGlow(JE_word x, JE_word y, const char *s)
@@ -3121,6 +3126,13 @@ void JE_inGameDisplays(void)
 			JE_textShade(VGAScreen, x, y, tempstr, 8, 8, FULL_SHADE);
 		else
 			JE_textShade(VGAScreen, x, y, tempstr, 2, 4, FULL_SHADE);
+
+#ifdef __IPHONEOS__
+		// With the playfield shown alone, the message bar under it is off
+		// the screen, so draw the message under the cash.
+		if (video_playfield_only && textErase > 0)
+			JE_textShade(VGAScreen, 156 - JE_textWidth(text_window_message, TINY_FONT) / 2, y + 9, text_window_message, 0, 4, FULL_SHADE);
+#endif
 	}
 
 	/*Special Weapon?*/

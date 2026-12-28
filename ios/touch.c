@@ -292,7 +292,7 @@ void ios_layout(SDL_Rect *picture, int output_w, int output_h)
 	// Shrink the picture to end above the screen keyboard, so that the name
 	// being typed and the buttons under it stay in view.
 	const int room = output_h - keyboard * scale - picture->y;
-	if (picture->h > room && room > 0)
+	if (keyboard > 0 && picture->h > room && room > 0)
 	{
 		const int w = picture->w * room / picture->h;
 		picture->x += (picture->w - w) / 2;

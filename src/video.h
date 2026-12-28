@@ -53,6 +53,11 @@ void reinit_fullscreen(int new_display);
 void toggle_fullscreen(void);
 bool init_scaler(unsigned int new_scaler);
 
+// While this is true, the iOS app shows only the screen's playfield, at the
+// largest size that fits in the window. JE_main sets it to true while a
+// one-player level is on the screen.
+extern bool video_playfield_only;
+
 // Returns whether video_show_fine can show a picture. It returns false while a
 // scaler is on.
 bool video_can_show_fine(void);

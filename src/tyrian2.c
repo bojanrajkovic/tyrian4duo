@@ -867,6 +867,7 @@ start_level:
 
 			if (timedBattleMode)
 			{
+				video_playfield_only = false;
 				mainLevel = 0;
 				return;
 			}
@@ -885,6 +886,10 @@ start_level:
 		}
 	}
 	doNotSaveBackup = false;
+
+	// However the level ended, the game has faded the screen to black by
+	// now, so the change of layout doesn't show.
+	video_playfield_only = false;
 
 	if (play_demo)
 		return;
@@ -941,6 +946,13 @@ start_level_first:
 	JE_loadPic(VGAScreen, twoPlayerMode ? 6 : 3, false);
 	if (SHIP_OUTLINE_SHOWS_STATUS)
 		JE_blankShieldArmorDisplays();
+
+#if defined(__IPHONEOS__) && !defined(__TVOS__)
+	// The ship and the touch buttons show what the status panel shows, so
+	// the iPhone app shows the playfield alone. On tvOS only the panel shows
+	// a sidekick's ammo, so the tvOS app still shows the panel.
+	video_playfield_only = SHIP_OUTLINE_SHOWS_STATUS;
+#endif
 
 	JE_drawOptions();
 

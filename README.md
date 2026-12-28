@@ -26,10 +26,13 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   much is left.
 - **Shield and armor on the ship.** The ship's outline is blue while the ship
   has shield, and brighter with more shield. Once the shield is gone, the
-  outline shows the armor, from yellow at full armor down to dark red. The
-  panel's shield and armor bars stay dark.
+  outline shows the armor, from yellow at full armor down to dark red.
 - **Generator power under the ship.** A small bar under the ship shows how
   much power the generator has left, so you can watch it while you fire.
+- **A larger playfield.** On an iPhone, the app shows only the playfield
+  during a level, without the status panel beside it or the message bar under
+  it. The ship and the buttons show what the panel shows, and the game's
+  messages appear under the cash.
 - **Weapons off.** The FIRE button turns the main weapons off and on. With
   them off, you can keep dodging while the generator recharges the shield.
 - **Steer with a stick.** A setting replaces the drag with a stick that

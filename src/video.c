@@ -53,6 +53,7 @@ ScalingMode scaling_mode = SCALE_ASPECT_4_3;
 #else
 ScalingMode scaling_mode = SCALE_INTEGER;
 #endif
+bool video_playfield_only = false;
 static SDL_Rect last_output_rect = { 0, 0, vga_width, vga_height };
 
 SDL_Surface *VGAScreen, *VGAScreenSeg;
@@ -471,6 +472,26 @@ static SDL_Texture *enlarge_texture(SDL_Texture *texture, int factor_x, int fact
 }
 #endif
 
+// The playfield is the top left part of the screen.
+enum { PLAYFIELD_WIDTH = 264, PLAYFIELD_HEIGHT = 184 };
+
+#ifdef __IPHONEOS__
+// Sets `picture` so that the picture's playfield is centered in the window at
+// the largest size that fits. The rest of the picture is then outside the
+// window or beside the playfield, where `present` clips it.
+static void fit_playfield(SDL_Rect *picture, int win_w, int win_h)
+{
+	// At 4:3, a pixel of the game is 1.2 times as tall as it is wide.
+	const float pixel_h = scaling_mode == SCALE_ASPECT_4_3 ? 1.2f : 1;
+	const float scale = MIN(win_w / (float)PLAYFIELD_WIDTH, win_h / (PLAYFIELD_HEIGHT * pixel_h));
+
+	picture->w = lroundf(vga_width * scale);
+	picture->h = lroundf(vga_height * pixel_h * scale);
+	picture->x = lroundf((win_w - PLAYFIELD_WIDTH * scale) / 2);
+	picture->y = lroundf((win_h - PLAYFIELD_HEIGHT * pixel_h * scale) / 2);
+}
+#endif
+
 // Shows a texture of any size that holds the picture of `src_surface`.
 static void present(SDL_Texture *texture, SDL_Surface *src_surface)
 {
@@ -482,6 +503,8 @@ static void present(SDL_Texture *texture, SDL_Surface *src_surface)
 
 	int win_w, win_h;
 	SDL_GetRendererOutputSize(main_window_renderer, &win_w, &win_h);
+	if (video_playfield_only)
+		fit_playfield(&dst_rect, win_w, win_h);
 	ios_layout(&dst_rect, win_w, win_h);
 
 	int texture_w, texture_h;
@@ -492,8 +515,17 @@ static void present(SDL_Texture *texture, SDL_Surface *src_surface)
 	// Clear the window and blit the output texture to it
 	SDL_SetRenderDrawColor(main_window_renderer, 0, 0, 0, 255);
 	SDL_RenderClear(main_window_renderer);
+#ifdef __IPHONEOS__
+	if (video_playfield_only)
+	{
+		// Clip the picture to its playfield.
+		const SDL_Rect playfield = { dst_rect.x, dst_rect.y, dst_rect.w * PLAYFIELD_WIDTH / vga_width, dst_rect.h * PLAYFIELD_HEIGHT / vga_height };
+		SDL_RenderSetClipRect(main_window_renderer, &playfield);
+	}
+#endif
 	SDL_RenderCopy(main_window_renderer, texture, NULL, &dst_rect);
 #ifdef __IPHONEOS__
+	SDL_RenderSetClipRect(main_window_renderer, NULL);
 	ios_touch_draw(main_window_renderer);
 #endif
 	SDL_RenderPresent(main_window_renderer);
@@ -521,8 +553,6 @@ bool video_can_show_fine(void)
 
 void video_show_fine(SDL_Surface *screen, const Uint8 *playfield, int playfield_pitch, int scale)
 {
-	enum { PLAYFIELD_WIDTH = 264, PLAYFIELD_HEIGHT = 184 };
-
 	const int width = screen->w * scale, height = screen->h * scale;
 
 	int texture_w = 0, texture_h = 0;

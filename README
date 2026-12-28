@@ -105,6 +105,12 @@ outline's colour.
 A bar under the ship shows the generator's power in the colours of the panel's
 power bar. The panel's power bar stays dark. An arcade game keeps the
 generator full, so the app draws the bar only in story mode.
+On an iPhone, the app shows only the playfield during a one-player level, at
+the largest size that fits in the window. The status panel and the message
+bar are off the screen. The game's messages appear under the cash, at the top
+of the playfield. The app doesn't show the level's name or the gun levels
+during a level. The tvOS app still shows the panel and the message bar,
+because on tvOS only the panel shows a sidekick's ammo.
 The iOS app declares itself a game, so iOS turns on Game Mode while the app is
 open. Game Mode reduces background activity and polls Bluetooth controllers
 more often.
