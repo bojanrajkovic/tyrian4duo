@@ -18,10 +18,6 @@
 
 static UIWindowScene *connectedScene;
 
-// Where the screen keyboard is, or will be once it has finished moving, in
-// the screen's coordinates. It's off the screen when hidden.
-static CGRect keyboardFrame;
-
 #if !TARGET_OS_TV
 
 // Whether the system turns this window with the device whatever orientations
@@ -337,14 +333,6 @@ void ios_match_screen_scale(SDL_Window *window)
 
 void ios_init_window(SDL_Window *window)
 {
-#if !TARGET_OS_TV
-	// This notification is unavailable on tvOS, so keyboardFrame stays empty
-	// there.
-	[NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillChangeFrameNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
-		keyboardFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-	}];
-#endif
-
 	// touch.c turns touches into mouse events itself.
 	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 	// Otherwise tilting the phone steers the ship, because SDL offers the
@@ -376,9 +364,9 @@ void ios_init_window(SDL_Window *window)
 	start_frame_clock();
 }
 
-float ios_window_edges(SDL_Window *window, float *top, float *left, float *bottom, float *right, float *keyboard)
+float ios_window_edges(SDL_Window *window, float *top, float *left, float *bottom, float *right)
 {
-	*top = *left = *bottom = *right = *keyboard = 0;
+	*top = *left = *bottom = *right = 0;
 
 	SDL_SysWMinfo info;
 	SDL_VERSION(&info.version);
@@ -394,9 +382,98 @@ float ios_window_edges(SDL_Window *window, float *top, float *left, float *botto
 	*bottom = insets.bottom;
 	*right = insets.right;
 
-	const CGRect covered = CGRectIntersection(uiwindow.bounds, [uiwindow convertRect:keyboardFrame fromCoordinateSpace:uiwindow.screen.coordinateSpace]);
-	if (!CGRectIsNull(covered))
-		*keyboard = covered.size.height;
-
 	return view.contentScaleFactor;
+}
+
+bool ios_ask_text(const char *title, const char *message, char *text, size_t size)
+{
+	UIAlertController *const alert = [UIAlertController alertControllerWithTitle:@(title) message:message ? @(message) : nil preferredStyle:UIAlertControllerStyleAlert];
+
+	__block bool answered = false, accepted = false;
+
+	// A block can't capture a C array, so copy `text` into an NSString for
+	// the configuration handler.
+	NSString *const start = @(text);
+#if TARGET_OS_TV
+	__block bool done = false;
+#endif
+	[alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+		field.text = start;
+		field.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
+		field.autocorrectionType = UITextAutocorrectionTypeNo;
+
+#if TARGET_OS_TV
+		// On tvOS the player types on a keyboard that fills the screen. Treat
+		// its done button as OK, so that the player doesn't have to select OK
+		// afterwards.
+		[field addAction:[UIAction actionWithHandler:^(UIAction *action) {
+			done = true;
+		}] forControlEvents:UIControlEventEditingDidEndOnExit];
+#endif
+	}];
+
+	[alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+		answered = true;
+	}]];
+	UIAlertAction *const ok = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+		answered = accepted = true;
+	}];
+	[alert addAction:ok];
+	// The keyboard's Return key triggers the preferred action.
+	alert.preferredAction = ok;
+
+#if TARGET_OS_TV
+	// By default SDL's view controller keeps the Siri Remote's presses out of
+	// UIKit's responder chain. With this hint on, UIKit delivers the presses
+	// to the popup.
+	SDL_SetHint(SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, "1");
+#endif
+
+	// SDL's window is the scene's only window. On tvOS it isn't the key
+	// window, and UIKit gives focus and the remote's presses only to a popup
+	// in the key window.
+	UIWindow *const window = connectedScene.windows.firstObject;
+	[window makeKeyWindow];
+	[window.rootViewController presentViewController:alert animated:YES completion:nil];
+
+	// UIKit draws the popup and delivers its input from the main thread's run
+	// loop. The game's main() runs on the main thread too, so run that loop
+	// here until the player answers.
+	while (!answered)
+	{
+		[NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+
+#if TARGET_OS_TV
+		// The popup presents the keyboard. Dismissing the popup while the
+		// keyboard is up dismisses only the keyboard, so wait until the
+		// keyboard has closed.
+		if (done && alert.presentedViewController == nil)
+		{
+			[alert dismissViewControllerAnimated:YES completion:nil];
+			answered = accepted = true;
+		}
+#endif
+	}
+
+#if TARGET_OS_TV
+	SDL_SetHint(SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, "0");
+#endif
+
+	// While the popup is open, UIKit delivers key events to the popup. SDL
+	// never receives the release of the key that opened the popup, and the
+	// game would keep waiting for that release. Release every key that SDL
+	// still records as pressed.
+	SDL_ResetKeyboard();
+
+	if (!accepted)
+		return false;
+
+	// The game's font has ASCII characters only. A lossy conversion turns a
+	// letter with an accent into the plain letter.
+	NSData *const ascii = [alert.textFields[0].text dataUsingEncoding:NSASCIIStringEncoding allowLossyConversion:YES];
+	const size_t length = MIN(ascii.length, size - 1);
+	memcpy(text, ascii.bytes, length);
+	text[length] = '\0';
+
+	return true;
 }

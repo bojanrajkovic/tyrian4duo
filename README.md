@@ -56,7 +56,9 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
 - **Two taps in the shop.** The first tap selects an item, as hovering the
   mouse does on a desktop, and the second tap confirms it.
 - **Hidden game modes still work.** Touch and hold the title screen to open a
-  keyboard, then type one of the original game's codes.
+  popup, then type one of the original game's codes.
+- **You type names in a system popup.** The game opens the popup when you save
+  a game or enter a high score.
 
 The plain-text [README](README) lists every control.
 

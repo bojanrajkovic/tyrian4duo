@@ -3624,9 +3624,6 @@ bool titleScreen(void)
 	size_t selectedIndex = MENU_ITEM_NEW_GAME;
 	size_t specialNameProgress[SA_ENGAGE] = { 0 };
 
-	// Whether the screen keyboard is up for typing a code.
-	bool typing = false;
-
 	const int xCenter = VGAScreen->w / 2;
 	const int yMenuItems = 104;
 	const int hMenuItem = 13;
@@ -3715,8 +3712,6 @@ bool titleScreen(void)
 			// Play demo after idle for 30 seconds.
 			if (SDL_GetTicks() - idleStartTick > 30000)
 			{
-				screenKeyboardShow(false);
-
 				fade_black(15);
 
 				play_demo = true;
@@ -3725,18 +3720,21 @@ bool titleScreen(void)
 
 #ifdef __IPHONEOS__
 			// Typing a code at this screen needs a keyboard, so holding a
-			// finger down shows the screen keyboard.
-			if (mousedown && !typing && SDL_GetTicks() - idleStartTick > 600)
+			// finger down opens a popup that asks for the code.
+			if (mousedown && SDL_GetTicks() - idleStartTick > 600)
 			{
-				typing = true;
-				screenKeyboardShow(true);
-			}
+				char code[sizeof(last_text)] = "";
+				if (ios_ask_text("Enter Code", NULL, code, sizeof(code)))
+				{
+					// The loop below checks typed text against the codes.
+					SDL_strlcpy(last_text, code, sizeof(last_text));
+					new_text = true;
+				}
 
-			// The keyboard comes up while this loop waits, and the layout
-			// moves the picture above the keyboard only when the picture is
-			// shown. So show the picture on every pass.
-			if (typing)
-				JE_showVGA();
+				// The finger that opened the popup may still be down.
+				wait_noinput(false, true, false);
+				break;
+			}
 #endif
 
 			SDL_Delay(16);
@@ -3820,10 +3818,7 @@ bool titleScreen(void)
 			case SDL_SCANCODE_SPACE:
 			case SDL_SCANCODE_RETURN:
 			{
-				// The screen keyboard's Return key only closes the keyboard.
-				action = !typing;
-				screenKeyboardShow(false);
-				typing = false;
+				action = true;
 				break;
 			}
 			case SDL_SCANCODE_ESCAPE:
@@ -3835,12 +3830,6 @@ bool titleScreen(void)
 			default:
 				break;
 			}
-		}
-
-		if (action)
-		{
-			screenKeyboardShow(false);
-			typing = false;
 		}
 
 		if (new_text)
@@ -3862,9 +3851,6 @@ bool titleScreen(void)
 
 					if (specialName[i][specialNameProgress[i]] == '\0')
 					{
-						screenKeyboardShow(false);
-						typing = false;
-
 						if (i + 1 == SA_DESTRUCT)
 						{
 							fade_black(10);

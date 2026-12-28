@@ -85,15 +85,21 @@ void ios_touch_poll(void);
 
 // Gives the widths, in points, of the window's edges that the sensor housing,
 // rounded corners, or home indicator cover, and returns the number of pixels
-// in a point. Also gives the height, in points, of the part of the window
-// that the screen keyboard covers.
-float ios_window_edges(SDL_Window *window, float *top, float *left, float *bottom, float *right, float *keyboard);
+// in a point.
+float ios_window_edges(SDL_Window *window, float *top, float *left, float *bottom, float *right);
 
-// Shrinks the picture to end above the screen keyboard, and lays the buttons
-// out around the picture. `picture` is the rectangle where the window shows
-// the game's screen. `output_w` and `output_h` are the window's size in the
-// renderer's output pixels.
-void ios_layout(SDL_Rect *picture, int output_w, int output_h);
+// Asks the player for a line of text in a system popup, and returns when the
+// player answers. `message` is a second line under the title, or NULL. The
+// popup's text field starts with the contents of `text`. When the player
+// accepts, the function writes the player's text to `text`, converted to
+// ASCII and truncated to `size - 1` characters, and returns true. If the
+// player cancels, it returns false and leaves `text` unchanged.
+bool ios_ask_text(const char *title, const char *message, char *text, size_t size);
+
+// Lays the buttons out around the picture. `picture` is the rectangle where
+// the window shows the game's screen. `output_w` and `output_h` are the
+// window's size in the renderer's output pixels.
+void ios_layout(const SDL_Rect *picture, int output_w, int output_h);
 
 // Draws the on-screen buttons over the frame the renderer is about to present.
 void ios_touch_draw(SDL_Renderer *renderer);

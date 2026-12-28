@@ -250,10 +250,10 @@ static void place_cluster(float corner_x, float corner_y, bool at_right, float s
 // The playfield is the left 264 of the game screen's 320 columns.
 enum { PLAYFIELD_W = 264 };
 
-void ios_layout(SDL_Rect *picture, int output_w, int output_h)
+void ios_layout(const SDL_Rect *picture, int output_w, int output_h)
 {
-	float top, left, bottom, right, keyboard;
-	const float scale = ios_window_edges(main_window, &top, &left, &bottom, &right, &keyboard);
+	float top, left, bottom, right;
+	const float scale = ios_window_edges(main_window, &top, &left, &bottom, &right);
 	const SDL_FRect safe = { left * scale, top * scale, output_w - (left + right) * scale, output_h - (top + bottom) * scale };
 
 	// Collects the level's buttons that are shown into `order`, from the
@@ -269,16 +269,16 @@ void ios_layout(SDL_Rect *picture, int output_w, int output_h)
 		}
 	}
 
-	// What the layout depends on changes rarely: a rotation, a fold, the
-	// keyboard, a new weapon. A line for each change shows what the system
-	// did and when.
-	static float logged[9];
-	const float inputs[9] = { output_w, output_h, top, left, bottom, right, keyboard, mouseRelativeEnabled, shown };
+	// The layout's inputs change rarely: on a rotation, on a fold, or with a
+	// new weapon. Log a line for each change, so the log shows what the
+	// system did and when.
+	static float logged[8];
+	const float inputs[8] = { output_w, output_h, top, left, bottom, right, mouseRelativeEnabled, shown };
 	if (memcmp(logged, inputs, sizeof(logged)) != 0)
 	{
 		memcpy(logged, inputs, sizeof(logged));
-		SDL_Log("layout at %u ms: %dx%d pixels, %g pixels a point, edges %g %g %g %g, keyboard %g, in a level %d, buttons 0x%x",
-		        (unsigned)SDL_GetTicks(), output_w, output_h, scale, top, left, bottom, right, keyboard, mouseRelativeEnabled, shown);
+		SDL_Log("layout at %u ms: %dx%d pixels, %g pixels a point, edges %g %g %g %g, in a level %d, buttons 0x%x",
+		        (unsigned)SDL_GetTicks(), output_w, output_h, scale, top, left, bottom, right, mouseRelativeEnabled, shown);
 	}
 
 	const float size = 64 * scale, gap = 12 * scale;
@@ -288,17 +288,6 @@ void ios_layout(SDL_Rect *picture, int output_w, int output_h)
 	// opposite the one that the buttons are on with Drag, because the thumb
 	// that presses the buttons with Drag now holds the stick.
 	const bool stick = stick_steers(), cluster_at_right = !touchButtonsRight;
-
-	// Shrink the picture to end above the screen keyboard, so that the name
-	// being typed and the buttons under it stay in view.
-	const int room = output_h - keyboard * scale - picture->y;
-	if (keyboard > 0 && picture->h > room && room > 0)
-	{
-		const int w = picture->w * room / picture->h;
-		picture->x += (picture->w - w) / 2;
-		picture->w = w;
-		picture->h = room;
-	}
 
 	// A column at the left: the menu button at the top, the others stacked up
 	// from the bottom. It's centered in the bar beside the picture when the

@@ -135,35 +135,14 @@ void init_keyboard(void)
 	SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1");
 #endif
 
-	// SDL starts with text input on, and then brings the screen keyboard up
-	// every time the window gains focus.
-	screenKeyboardShow(false);
-
 #ifdef __IPHONEOS__
-	SDL_AddEventWatch(save_on_background, NULL);
-#endif
-}
-
-#ifdef __IPHONEOS__
-static bool screen_keyboard_wanted;
-#endif
-
-void screenKeyboardShow(bool show)
-{
-#ifdef __IPHONEOS__
-	screen_keyboard_wanted = show;
-
-	// With this hint on, SDL also brings the keyboard up by itself whenever
-	// the system reports one that the game didn't ask for, as it can when
-	// the app comes back from the background. So it's on only for this call.
-	SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "1");
-	if (show)
-		SDL_StartTextInput();
-	else
-		SDL_StopTextInput();
+	// The app asks for typed text in a system popup (see ios_ask_text). SDL
+	// starts its own text input whenever a screen keyboard appears. With this
+	// hint on, SDL would then make its own hidden text field the first
+	// responder, and the popup's text field would stop receiving typed text.
 	SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
-#else
-	(void)show;
+
+	SDL_AddEventWatch(save_on_background, NULL);
 #endif
 }
 
@@ -289,11 +268,6 @@ void service_SDL_events(JE_boolean clear_new)
 					windowHasFocus = true;
 
 					mouseSetRelative(mouseRelativeEnabled);
-#ifdef __IPHONEOS__
-					// SDL can't show or hide the keyboard while the app is
-					// inactive, as it is under a system alert.
-					screenKeyboardShow(screen_keyboard_wanted);
-#endif
 					break;
 
 				case SDL_WINDOWEVENT_RESIZED:

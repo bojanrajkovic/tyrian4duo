@@ -2044,6 +2044,36 @@ void JE_inGameHelp(void)
 	VGAScreen = temp_surface;
 }
 
+#ifdef __IPHONEOS__
+// Asks for a name in a system popup. `name` is `width` characters long and
+// padded with spaces, which is the format of the game's name boxes. The popup
+// starts with `name` in its text field. If the player cancels, the function
+// returns false and leaves `name` unchanged.
+static bool ask_name(const char *title, const char *message, char *name, int width)
+{
+	int length = width;
+	while (length > 0 && name[length - 1] == ' ')
+		--length;
+
+	char typed[64];
+	SDL_snprintf(typed, sizeof(typed), "%.*s", length, name);
+	if (!ios_ask_text(title, message, typed, sizeof(typed)))
+		return false;
+
+	// Keep the characters that the game's name box accepts.
+	length = 0;
+	for (const char *c = typed; *c != '\0' && length < width; ++c)
+	{
+		const char upper = toupper((unsigned char)*c);
+		if (upper == ' ' || font_ascii[(unsigned char)upper] != -1)
+			name[length++] = upper;
+	}
+	memset(name + length, ' ', width - length);
+
+	return true;
+}
+#endif
+
 void JE_highScoreCheck(void)
 {
 	if (shopSpriteSheet.data == NULL)
@@ -2102,11 +2132,15 @@ void JE_highScoreCheck(void)
 			{
 				/* Enter Thy name */
 
+				JE_boolean cancel = false;
+				char stemp[30];
+				char buffer[256];
+#ifndef __IPHONEOS__
 				JE_byte flash = 8 * 16 + 10;
 				JE_boolean fadein = true;
-				JE_boolean quit = false, cancel = false;
-				char stemp[30], tempstr[30];
-				char buffer[256];
+				JE_boolean quit = false;
+				char tempstr[30];
+#endif
 
 				strcpy(stemp, "                             ");
 				temp = 0;
@@ -2115,9 +2149,21 @@ void JE_highScoreCheck(void)
 				if (timedBattleMode)
 					JE_loadPic(VGAScreen, 13, false);
 
-				JE_barShade(VGAScreen, 65, 55, 255, 155);
+#ifdef __IPHONEOS__
+				// A system popup replaces the game's name box.
+				JE_dString(VGAScreen, JE_fontCenter(miscText[51], FONT_SHAPES), 3, miscText[51], FONT_SHAPES);
+				temp3 = twoPlayerMode ? 58 + p : 53;
+				JE_dString(VGAScreen, JE_fontCenter(miscText[temp3-1], SMALL_FONT_SHAPES), 30, miscText[temp3-1], SMALL_FONT_SHAPES);
+				JE_showVGA();
+				fade_palette(colors, 15, 0, 255);
 
-				screenKeyboardShow(true);
+				if (!playing)
+					play_song(31);
+
+				sprintf(buffer, "%s %d", miscText[37], temp_score);
+				cancel = !ask_name("High Score", buffer, stemp, 28);
+#else
+				JE_barShade(VGAScreen, 65, 55, 255, 155);
 
 				do
 				{
@@ -2230,8 +2276,7 @@ void JE_highScoreCheck(void)
 						}
 					}
 				} while (!quit);
-
-				screenKeyboardShow(false);
+#endif
 
 				// Timed Battle mode doesn't allow cancelling, so we ignore it
 				if (!cancel || timedBattleMode)
@@ -2968,9 +3013,11 @@ bool str_pop_int(char *str, int *val)
 
 void JE_operation(JE_byte slot)
 {
-	JE_byte flash;
 	char stemp[21];
+#ifndef __IPHONEOS__
+	JE_byte flash;
 	char tempStr[51];
+#endif
 
 	if (!performSave)
 	{
@@ -2985,6 +3032,15 @@ void JE_operation(JE_byte slot)
 	{
 		strcpy(stemp, "              ");
 		memcpy(stemp, saveFiles[slot-1].name, strlen(saveFiles[slot-1].name));
+
+#ifdef __IPHONEOS__
+		wait_noinput(false, true, false);
+
+		if (!ask_name("Save Game", levelName, stemp, 14))
+			JE_playSampleNum(S_SPRING);
+		else if (JE_saveRequest(slot, stemp))
+			JE_saveGame(slot, stemp);
+#else
 		temp = strlen(stemp);
 		while (stemp[temp-1] == ' ' && --temp);
 
@@ -2993,8 +3049,6 @@ void JE_operation(JE_byte slot)
 		wait_noinput(false, true, false);
 
 		JE_barShade(VGAScreen, 65, 55, 255, 155);
-
-		screenKeyboardShow(true);
 
 		bool quit = false;
 		while (!quit)
@@ -3095,8 +3149,7 @@ void JE_operation(JE_byte slot)
 				}
 			}
 		}
-
-		screenKeyboardShow(false);
+#endif
 	}
 
 	wait_noinput(false, true, false);

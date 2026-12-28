@@ -127,8 +127,8 @@ chosen level.
 == Touch Controls (iOS) ========================================================
 
 tap              -- choose a menu item (twice in the shop: select, then confirm)
-touch and hold   -- on the title screen, bring up the keyboard to type a code
-                    for a hidden game mode; Return closes it
+touch and hold   -- on the title screen, open a popup where you type a code
+                    for a hidden game mode
 drag anywhere    -- move the ship by the distance the finger moves; the main
                     weapons fire while the finger is down. The app draws the
                     ship's movement as soon as the finger moves. The game
@@ -205,9 +205,12 @@ Menu, Options, or +           -- in-game menu
 View, Create, or -            -- pause
 
 A level pauses when the app leaves the foreground. When you tap, the game
-counts down from 3 and then resumes the level. Outside the title screen, the
-screen keyboard appears only when the game asks for a name, and it goes away
-when that dialog closes.
+counts down from 3 and then resumes the level.
+
+The game opens a system popup to ask for a saved game's name, the name for a
+high score, or a title screen code. Choose OK to accept the text, or Cancel to
+discard it. On tvOS, the popup's text field opens the system keyboard, and the
+keyboard's done button accepts the text.
 
 The iOS app stays in landscape, because the game's screen is wider than it is
 tall. On iPad and on iPhone Duo's inner screen, the system turns an app's
