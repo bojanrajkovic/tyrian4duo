@@ -102,6 +102,9 @@ yellow at full armor, and it turns orange, red, and then dark red as the armor
 runs out. The app draws the outline over everything else in the playfield. It
 draws the outline after a level's tint, so the tint doesn't change the
 outline's colour.
+A bar under the ship shows the generator's power in the colours of the panel's
+power bar. The panel's power bar stays dark. An arcade game keeps the
+generator full, so the app draws the bar only in story mode.
 The iOS app declares itself a game, so iOS turns on Game Mode while the app is
 open. Game Mode reduces background activity and polls Bluetooth controllers
 more often.
@@ -132,7 +135,9 @@ FIRE button      -- turn the main weapons off or on. While they're off, the
                     weapons are on when a level starts.
 LEFT, RIGHT      -- fire the left or right sidekick; each button shows its
                     sidekick's icon. Each appears when the ship has a
-                    sidekick on that side.
+                    sidekick on that side. For a sidekick with limited
+                    ammo, a bar under the button's caption shows how much
+                    is left.
 MODE button      -- change the rear weapon's mode; it shows the rear weapon's
                     icon. It appears when the rear weapon has two modes.
 SPECIAL button   -- fire the special weapon; it shows the special weapon's

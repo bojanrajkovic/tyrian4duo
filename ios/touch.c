@@ -747,6 +747,11 @@ typedef struct
 	unsigned int sprite;  // 0 for no icon
 	const SDL_Color *palette;
 	const char *caption;
+
+	// For a sidekick with limited ammo, the button shows a bar under the
+	// caption. `ammo_lit` of the bar's AMMO_BAR_WIDTH columns are lit.
+	bool limited_ammo;
+	int ammo_lit;
 } ButtonArt;
 
 // The palettes of the shop and of a level's status panel.
@@ -760,6 +765,22 @@ static const SDL_Color *level_palette(void)
 	return palettes[pcxpal[3 - 1]];
 }
 
+enum { AMMO_BAR_WIDTH = 24 };
+
+static ButtonArt sidekick_art(int side, const char *caption)
+{
+	// In a two-player level, the second ship has the sidekicks.
+	const Player *const owner = &player[twoPlayerMode ? 1 : 0];
+	const int ammo = owner->sidekick[side].ammo, ammo_max = owner->sidekick[side].ammo_max;
+
+	// The division rounds up, so the bar has at least one lit column while
+	// the sidekick has any ammo.
+	return (ButtonArt){
+		&shopSpriteSheet, options[owner->items.sidekick[side]].itemgraphic, shop_palette(), caption,
+		ammo_max > 0, ammo_max > 0 ? (ammo * AMMO_BAR_WIDTH + ammo_max - 1) / ammo_max : 0,
+	};
+}
+
 static ButtonArt button_art(int button)
 {
 	const PlayerItems *const items = &player[0].items;
@@ -770,9 +791,9 @@ static ButtonArt button_art(int button)
 	case BUTTON_SPECIAL:
 		return special_art;
 	case BUTTON_LEFT_SIDEKICK:
-		return (ButtonArt){ &shopSpriteSheet, options[rear_items()->sidekick[LEFT_SIDEKICK]].itemgraphic, shop_palette(), "LEFT" };
+		return sidekick_art(LEFT_SIDEKICK, "LEFT");
 	case BUTTON_RIGHT_SIDEKICK:
-		return (ButtonArt){ &shopSpriteSheet, options[rear_items()->sidekick[RIGHT_SIDEKICK]].itemgraphic, shop_palette(), "RIGHT" };
+		return sidekick_art(RIGHT_SIDEKICK, "RIGHT");
 	case BUTTON_FIRE:
 	{
 		// Item 0 of each kind is "None". The game data assigns it a graphic
@@ -865,8 +886,11 @@ static SDL_Texture *button_art_texture(SDL_Renderer *renderer, int button)
 	static Uint32 pixels[ART_SIZE * ART_TEXELS * ART_SIZE * ART_TEXELS];
 
 	const ButtonArt art = button_art(button);
-	if (textures[button] != NULL && art.sheet == drawn[button].sheet && art.sprite == drawn[button].sprite && art.caption == drawn[button].caption)
+	if (textures[button] != NULL && art.sheet == drawn[button].sheet && art.sprite == drawn[button].sprite && art.caption == drawn[button].caption &&
+	    art.limited_ammo == drawn[button].limited_ammo && art.ammo_lit == drawn[button].ammo_lit)
+	{
 		return textures[button];
+	}
 
 	// The sprite code steps down a row by the game screen's width, so the
 	// surface it draws on has to be that wide.
@@ -903,6 +927,21 @@ static SDL_Texture *button_art_texture(SDL_Renderer *renderer, int button)
 
 	const SDL_Rect ink = ink_bounds(scratch);
 	add_to_art(pixels, scratch, ink, icon ? ART_CAPTION_BOTTOM - ink.h / 2.f : (float)ART_SIZE / 2, shop_palette());
+
+	if (art.limited_ammo)
+	{
+		// The ammo bar is under the caption and two game pixels tall. It has
+		// the colours of the status panel's ammo gauge: colour 124 for the lit
+		// columns, and a dark colour of the same hue for the other columns.
+		for (int y = (int)(ART_CAPTION_BOTTOM + 1) * ART_TEXELS; y < (int)(ART_CAPTION_BOTTOM + 3) * ART_TEXELS; ++y)
+		{
+			for (int column = 0; column < AMMO_BAR_WIDTH * ART_TEXELS; ++column)
+			{
+				const SDL_Color color = level_palette()[column < art.ammo_lit * ART_TEXELS ? 124 : 114];
+				pixels[y * ART_SIZE * ART_TEXELS + (ART_SIZE - AMMO_BAR_WIDTH) * ART_TEXELS / 2 + column] = 0xff000000u | color.r << 16 | color.g << 8 | color.b;
+			}
+		}
+	}
 
 	SDL_UpdateTexture(textures[button], NULL, pixels, ART_SIZE * ART_TEXELS * sizeof(*pixels));
 	drawn[button] = art;

@@ -74,6 +74,7 @@ typedef enum
 	INTERP_OP_SPRITE2_FILTER,
 	INTERP_OP_SPRITE2_FILTER_CLIP,
 	INTERP_OP_MASK_OUTLINE,
+	INTERP_OP_POWER_GAUGE,
 	INTERP_OP_PIXELS,  // recorded by interp_sync only
 } InterpOp;
 

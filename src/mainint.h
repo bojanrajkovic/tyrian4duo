@@ -83,11 +83,12 @@ void JE_pauseGame(void);
 void JE_playerMovement(Player *this_player, JE_byte inputDevice, JE_byte playerNum, JE_word shipGr, Sprite2_array *shipGrPtr_, JE_word *mouseX, JE_word *mouseY);
 void JE_mainGamePlayerFunctions(void);
 
-// Draws the outline around the first player's ship, if this tick drew the ship
-// and marked its opaque pixels. The outline's colour shows the ship's shield
-// and armor. Call it after the game applies the level's tint, because the tint
-// changes the colour of every pixel already drawn.
-void draw_ship_outline(void);
+// Draws the outline around the first player's ship, and the power gauge under
+// the ship, if this tick drew the ship and marked its opaque pixels. The
+// outline's colour shows the ship's shield and armor, and the gauge shows the
+// generator's power. Call draw_ship_status after the game applies the level's
+// tint, because the tint changes the colour of every pixel already drawn.
+void draw_ship_status(void);
 const char *JE_getName(JE_byte pnum);
 
 void JE_playerCollide(Player *this_player, JE_byte playerNum);

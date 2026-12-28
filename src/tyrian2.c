@@ -1413,7 +1413,9 @@ level_loop:
 
 			temp = power / 10;
 
-			if (temp != lastPower)
+			// When SHIP_OUTLINE_SHOWS_STATUS is true, the game draws the
+			// power gauge under the ship and leaves this bar dark.
+			if (temp != lastPower && !SHIP_OUTLINE_SHOWS_STATUS)
 			{
 				if (temp > lastPower)
 					fill_rectangle_xy(VGAScreenSeg, 269, 113 - 11 - temp, 276, 114 - 11 - lastPower, 113 + temp / 7);
@@ -2569,7 +2571,7 @@ draw_player_shot_loop_end:
 		JE_filterScreen(levelFilter, levelBrightness);
 	}
 
-	draw_ship_outline();
+	draw_ship_status();
 
 	draw_boss_bar();
 

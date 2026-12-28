@@ -21,6 +21,7 @@
 #include "backgrnd.h"
 #include "opentyr.h"
 #include "sprite.h"
+#include "varz.h"
 #include "vga256d.h"
 #include "video.h"
 
@@ -240,6 +241,9 @@ static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
 	case INTERP_OP_MASK_OUTLINE:
 		blit_mask_outline(surface, x, y, drawing->data, drawing->c);
 		break;
+	case INTERP_OP_POWER_GAUGE:
+		draw_power_gauge(surface, x, y, drawing->a);
+		break;
 	case INTERP_OP_PIXELS:
 		// Runs of pixels: offset, length, then the pixels.
 		for (const Uint8 *run = drawing->data, *end = run + drawing->a; run < end; )
@@ -315,6 +319,9 @@ static SDL_Rect bounds(const Drawing *drawing, int x, int y)
 		break;
 	case INTERP_OP_MASK_OUTLINE:
 		rect = (SDL_Rect){ x, y, OUTLINE_MASK_WIDTH, OUTLINE_MASK_HEIGHT };
+		break;
+	case INTERP_OP_POWER_GAUGE:
+		rect = (SDL_Rect){ x, y, POWER_GAUGE_WIDTH, POWER_GAUGE_HEIGHT };
 		break;
 	case INTERP_OP_CLEAR:
 	case INTERP_OP_FILTER_SCREEN:

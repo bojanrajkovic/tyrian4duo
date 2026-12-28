@@ -3597,17 +3597,26 @@ static struct
 	bool pending;
 	int x, y;  // of the mask's top left corner on the screen
 	Uint8 color;
+	int gauge_x, gauge_y;  // of the power gauge's top left corner on the screen
 } ship_outline;
 
-void draw_ship_outline(void)
+void draw_ship_status(void)
 {
 	if (!ship_outline.pending)
 		return;
 
+	// The outline's position is UINT16_MAX - 1 and the gauge's is UINT16_MAX.
 	// The positions of the ship's other drawings count up from 0 and never
-	// reach UINT16_MAX.
-	interp_owner_at(INTERP_PLAYER, 0, UINT16_MAX);
+	// reach either value.
+	interp_owner_at(INTERP_PLAYER, 0, UINT16_MAX - 1);
+
 	blit_mask_outline(VGAScreen, ship_outline.x, ship_outline.y, ship_mask, ship_outline.color);
+
+	// An arcade game keeps the generator's power full, so only a story game
+	// draws the gauge.
+	if (!onePlayerAction)
+		draw_power_gauge(VGAScreen, ship_outline.gauge_x, ship_outline.gauge_y, (power * POWER_GAUGE_WIDTH + 450) / 900);
+
 	interp_owner(INTERP_NONE, 0);
 }
 
@@ -4380,7 +4389,7 @@ redo:
 		{
 			if (SHIP_OUTLINE_SHOWS_STATUS)
 			{
-				// Mark the ship's opaque pixels for draw_ship_outline. A ship
+				// Mark the ship's opaque pixels for draw_ship_status. A ship
 				// is one 2x2 sprite, or two 2x2 sprites side by side. The
 				// mask's top left corner is at (this_player->x - 18,
 				// this_player->y - 8).
@@ -4400,6 +4409,15 @@ redo:
 				ship_outline.y = this_player->y - 8;
 				ship_outline.color = ship_outline_color(this_player->shield, this_player->armor);
 				ship_outline.pending = true;
+
+				// The power gauge is under the middle of the ship, two rows
+				// below the outline. When the ship is at the bottom of the
+				// playfield, the gauge moves up to stay inside the playfield.
+				int lowest = OUTLINE_MASK_HEIGHT - 1;
+				while (lowest > 0 && memchr(&ship_mask[lowest * OUTLINE_MASK_WIDTH], 1, OUTLINE_MASK_WIDTH) == NULL)
+					--lowest;
+				ship_outline.gauge_x = this_player->x + 7 - POWER_GAUGE_WIDTH / 2;
+				ship_outline.gauge_y = MIN(ship_outline.y + lowest + 4, 184 - POWER_GAUGE_HEIGHT);
 			}
 
 			if (shipGr_ == 0)

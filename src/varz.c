@@ -1055,6 +1055,21 @@ Uint8 ship_outline_color(int shield, int armor)
 	return 0x70 | (3 + (MIN(armor, 28) * 9 + 14) / 28);
 }
 
+void draw_power_gauge(SDL_Surface *surface, int x, int y, int lit)
+{
+	interp_record(INTERP_OP_POWER_GAUGE, surface, x, y, NULL, lit, 0, 0);
+
+	for (int column = MAX(-x, 0); column < POWER_GAUGE_WIDTH && x + column < surface->w; ++column)
+	{
+		// The panel's power bar is 90 rows tall. The game draws its row n,
+		// counting from the bottom, in colour 113 + n / 7.
+		const Uint8 color = column < lit ? 113 + column * 90 / POWER_GAUGE_WIDTH / 7 : 0;
+
+		for (int row = MAX(-y, 0); row < POWER_GAUGE_HEIGHT && y + row < surface->h; ++row)
+			((Uint8 *)surface->pixels)[(y + row) * surface->pitch + x + column] = color;
+	}
+}
+
 void JE_blankShieldArmorDisplays(void)
 {
 	fill_rectangle_xy(VGAScreen, 270, 137, 278, 194, 0);

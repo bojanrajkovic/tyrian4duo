@@ -355,6 +355,13 @@ Uint8 ship_outline_color(int shield, int armor);
 // picture.
 void JE_blankShieldArmorDisplays(void);
 
+enum { POWER_GAUGE_WIDTH = 16, POWER_GAUGE_HEIGHT = 2 };
+
+// Draws the generator's power as a bar whose top left corner is at (x, y).
+// The first `lit` columns from the left have the colours of the status
+// panel's power bar, from dark red to yellow. The other columns are black.
+void draw_power_gauge(SDL_Surface *surface, int x, int y, int lit);
+
 void JE_wipeShieldArmorBars(void);
 JE_byte JE_playerDamage(JE_byte temp, Player *);
 
