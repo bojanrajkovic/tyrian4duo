@@ -163,15 +163,10 @@ button.
 
 With Stick, the level's buttons form a cluster. The FIRE button is in one
 corner, and the level's other buttons share a band along two of the FIRE
-button's sides. A finger that holds the FIRE button also presses a button in
-the band when it slides onto that button, and releases that button when it
-slides off. The FIRE button stays held until the finger lifts, so one thumb
-can fire the main weapons and use another button.
-
-The cluster covers a lower corner of the playfield. Changing the Steering
-setting moves the buttons to the other side. By default, they're on the left
-with Drag and on the right with Stick, where a game controller has its
-buttons.
+button's sides. The cluster covers a lower corner of the playfield. Changing
+the Steering setting moves the buttons to the other side. By default, they're
+on the left with Drag and on the right with Stick, where a game controller
+has its buttons.
 ios/stick_test.c tests the cluster's shapes and the stick's speeds. Its first
 lines give the command to run it.
 
