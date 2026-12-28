@@ -20,8 +20,9 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   weapons fire while your finger is down.
 - **Buttons show what they fire.** LEFT shows the left sidekick's icon and
   RIGHT shows the right sidekick's. MODE shows the rear weapon, and SPECIAL
-  shows the special weapon. The SPECIAL button appears only when the ship has
-  a special weapon.
+  shows the special weapon. A button appears only while it does something.
+  LEFT and RIGHT, for example, each appear only when the ship has a sidekick
+  on that side.
 - **Weapons off.** The FIRE button turns the main weapons off and on. With
   them off, you can keep dodging while the generator recharges the shield.
 - **Steer with a stick.** A setting replaces the drag with a stick that

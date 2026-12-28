@@ -117,10 +117,28 @@ static SDL_Scancode button_scancode(int button)
 
 static SDL_FRect button_rects[BUTTON_COUNT];  // in renderer pixels
 
-// The menu button is always there. The others only do something in a level.
-// The special button is there when the ship has a special weapon and the mode
-// button changes the rear weapon's mode. It's hidden for a super arcade ship,
-// which fires its special weapons with the sidekick buttons.
+// Returns the items of the ship that has the rear weapon and the sidekicks.
+// In a two-player level, the second ship has them.
+static const PlayerItems *rear_items(void)
+{
+	return &player[twoPlayerMode ? 1 : 0].items;
+}
+
+// A super arcade ship has two special weapons, and the mode button swaps one
+// for the other. Returns the weapon that the button would swap to. Returns 0
+// when the ship isn't a super arcade ship, or when its two special weapons
+// are the same.
+static int swap_special(void)
+{
+	if (superArcadeMode == SA_NONE || superArcadeMode > SA_LASTSHIP)
+		return 0;
+
+	const int a = SASpecialWeapon[superArcadeMode - 1], b = SASpecialWeaponB[superArcadeMode - 1];
+	return a == b ? 0 : player[0].items.special == a ? b : a;
+}
+
+// The menu button is always shown. Each of the others is shown only in a
+// level, and only while pressing it does something.
 static bool button_shown(int button)
 {
 #ifdef __TVOS__
@@ -137,15 +155,28 @@ static bool button_shown(int button)
 	for (int j = 0; j < joysticks; ++j)
 		level_buttons = level_buttons && joystick[j].handle == NULL;
 
+	if (button == BUTTON_MENU)
+		return true;
+	if (!level_buttons)
+		return false;
+
 	switch (button)
 	{
-	case BUTTON_MENU:
-		return true;
+	case BUTTON_LEFT_SIDEKICK:
+		return rear_items()->sidekick[LEFT_SIDEKICK] != 0;
+	case BUTTON_RIGHT_SIDEKICK:
+		return rear_items()->sidekick[RIGHT_SIDEKICK] != 0;
 	case BUTTON_SPECIAL:
-		return level_buttons && player[0].items.special > 0 &&
-		       superArcadeMode == SA_NONE && !modeButtonFiresSpecial();
+		// When the rear weapon has one mode, the mode button fires the
+		// special weapon and this button would be a duplicate.
+		return player[0].items.special > 0 && !modeButtonFiresSpecial();
+	case BUTTON_REAR_MODE:
+	{
+		const int rear_modes = weaponPort[rear_items()->weapon[REAR_WEAPON].id].opnum;
+		return modeButtonFiresSpecial() || swap_special() != 0 || rear_modes >= 2;
+	}
 	default:
-		return level_buttons;
+		return true;
 	}
 #endif
 }
@@ -187,21 +218,24 @@ static bool button_touched(int button, float x, float y)
 // fire button's corner farthest from the band: its bottom right corner if
 // `at_right` is true, and otherwise its bottom left corner. `size` is the
 // length of an ordinary button's sides.
-static void place_cluster(float corner_x, float corner_y, bool at_right, float size, bool special_shown)
+static void place_cluster(float corner_x, float corner_y, bool at_right, float size)
 {
 	const float fire = 1.3f * size, band = 0.72f * size;
-	cluster = (StickCluster){ at_right ? corner_x - fire : corner_x, corner_y - fire, fire, band, !at_right, 3 + special_shown };
+	cluster = (StickCluster){ at_right ? corner_x - fire : corner_x, corner_y - fire, fire, band, !at_right, 0 };
 
 	// The band's first segment is beside the fire button, and the last
 	// segment is at the far end of the strip above the fire button. The left
-	// sidekick's button goes on the cluster's left side and the right
-	// sidekick's button on its right side.
-	int segment = 0;
-	cluster_button[segment++] = at_right ? BUTTON_LEFT_SIDEKICK : BUTTON_RIGHT_SIDEKICK;
-	if (special_shown)
-		cluster_button[segment++] = BUTTON_SPECIAL;
-	cluster_button[segment++] = BUTTON_REAR_MODE;
-	cluster_button[segment++] = at_right ? BUTTON_RIGHT_SIDEKICK : BUTTON_LEFT_SIDEKICK;
+	// sidekick's button is nearer the cluster's left side, and the right
+	// sidekick's button is nearer its right side. `band_order` lists the
+	// buttons from the first segment to the last. The band has a segment for
+	// each listed button that is shown.
+	const int band_order[4] = {
+		at_right ? BUTTON_LEFT_SIDEKICK : BUTTON_RIGHT_SIDEKICK, BUTTON_SPECIAL,
+		BUTTON_REAR_MODE, at_right ? BUTTON_RIGHT_SIDEKICK : BUTTON_LEFT_SIDEKICK,
+	};
+	for (int i = 0; i < 4; ++i)
+		if (button_shown(band_order[i]))
+			cluster_button[cluster.segments++] = band_order[i];
 
 	// A segment's rectangle is where its icon and caption go.
 	const float art = 0.9f * band;
@@ -222,17 +256,29 @@ void ios_layout(SDL_Rect *picture, int output_w, int output_h)
 	const float scale = ios_window_edges(main_window, &top, &left, &bottom, &right, &keyboard);
 	const SDL_FRect safe = { left * scale, top * scale, output_w - (left + right) * scale, output_h - (top + bottom) * scale };
 
-	// What the layout depends on changes rarely: a rotation, a fold, the
-	// keyboard. A line for each change shows what the system did and when.
-	const bool special_shown = button_shown(BUTTON_SPECIAL);
+	// Collects the level's buttons that are shown into `order`, from the
+	// bottom of the column to the top.
+	static const int column[5] = { BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK, BUTTON_REAR_MODE, BUTTON_SPECIAL, BUTTON_FIRE };
+	int order[5], count = 0, shown = 0;
+	for (int i = 0; i < 5; ++i)
+	{
+		if (button_shown(column[i]))
+		{
+			order[count++] = column[i];
+			shown |= 1 << column[i];
+		}
+	}
 
+	// What the layout depends on changes rarely: a rotation, a fold, the
+	// keyboard, a new weapon. A line for each change shows what the system
+	// did and when.
 	static float logged[9];
-	const float inputs[9] = { output_w, output_h, top, left, bottom, right, keyboard, mouseRelativeEnabled, special_shown };
+	const float inputs[9] = { output_w, output_h, top, left, bottom, right, keyboard, mouseRelativeEnabled, shown };
 	if (memcmp(logged, inputs, sizeof(logged)) != 0)
 	{
 		memcpy(logged, inputs, sizeof(logged));
-		SDL_Log("layout at %u ms: %dx%d pixels, %g pixels a point, edges %g %g %g %g, keyboard %g, in a level %d, special button %d",
-		        (unsigned)SDL_GetTicks(), output_w, output_h, scale, top, left, bottom, right, keyboard, mouseRelativeEnabled, special_shown);
+		SDL_Log("layout at %u ms: %dx%d pixels, %g pixels a point, edges %g %g %g %g, keyboard %g, in a level %d, buttons 0x%x",
+		        (unsigned)SDL_GetTicks(), output_w, output_h, scale, top, left, bottom, right, keyboard, mouseRelativeEnabled, shown);
 	}
 
 	const float size = 64 * scale, gap = 12 * scale;
@@ -242,15 +288,6 @@ void ios_layout(SDL_Rect *picture, int output_w, int output_h)
 	// opposite the one that the buttons are on with Drag, because the thumb
 	// that presses the buttons with Drag now holds the stick.
 	const bool stick = stick_steers(), cluster_at_right = !touchButtonsRight;
-
-	// The level's buttons, in the order that the layout places them in a row or
-	// a column. When the special button is shown, it's fourth and the fire
-	// button is fifth. Otherwise the fire button is fourth, and BUTTON_COUNT
-	// marks the empty fifth place.
-	const int order[5] = {
-		BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK, BUTTON_REAR_MODE,
-		special_shown ? BUTTON_SPECIAL : BUTTON_FIRE, special_shown ? BUTTON_FIRE : BUTTON_COUNT,
-	};
 
 	// Shrink the picture to end above the screen keyboard, so that the name
 	// being typed and the buttons under it stay in view.
@@ -292,19 +329,19 @@ void ios_layout(SDL_Rect *picture, int output_w, int output_h)
 		stack_bottom = SDL_min(stack_bottom, above_bar) + gap;
 
 	button_rects[BUTTON_MENU] = (SDL_FRect){ x, gap, size, size };
-	for (int i = 0; i < 4; ++i)
+	for (int i = 0; i < count && i < 4; ++i)
 		button_rects[order[i]] = (SDL_FRect){ stack_x, stack_bottom - (i + 1) * (size + gap), size, size };
 
 	// A fifth button in the column would reach the menu button on a phone,
 	// so it goes beside the lowest button, on the side toward the middle of
 	// the screen.
-	if (order[4] != BUTTON_COUNT)
+	if (count == 5)
 		button_rects[order[4]] = (SDL_FRect){ stack_x + (stack_x < output_w / 2.f ? 1 : -1) * (size + gap), stack_bottom - (size + gap), size, size };
 
 	// The cluster replaces the column. It covers a lower corner of the
 	// playfield.
 	if (stick)
-		place_cluster(cluster_at_right ? playfield_right - gap : picture->x + gap, above_bar, cluster_at_right, size, special_shown);
+		place_cluster(cluster_at_right ? playfield_right - gap : picture->x + gap, above_bar, cluster_at_right, size);
 }
 
 static void push_button_key(int button, bool down)
@@ -732,20 +769,15 @@ static ButtonArt button_art(int button)
 	{
 	case BUTTON_SPECIAL:
 		return special_art;
-	// Item 0 of each kind is "None". The game data assigns it a graphic that
-	// isn't an icon, so a button for an empty slot shows only its caption.
 	case BUTTON_LEFT_SIDEKICK:
-	{
-		const JE_byte item = items->sidekick[LEFT_SIDEKICK];
-		return (ButtonArt){ &shopSpriteSheet, item ? options[item].itemgraphic : 0, shop_palette(), "LEFT" };
-	}
+		return (ButtonArt){ &shopSpriteSheet, options[rear_items()->sidekick[LEFT_SIDEKICK]].itemgraphic, shop_palette(), "LEFT" };
 	case BUTTON_RIGHT_SIDEKICK:
-	{
-		const JE_byte item = items->sidekick[RIGHT_SIDEKICK];
-		return (ButtonArt){ &shopSpriteSheet, item ? options[item].itemgraphic : 0, shop_palette(), "RIGHT" };
-	}
+		return (ButtonArt){ &shopSpriteSheet, options[rear_items()->sidekick[RIGHT_SIDEKICK]].itemgraphic, shop_palette(), "RIGHT" };
 	case BUTTON_FIRE:
 	{
+		// Item 0 of each kind is "None". The game data assigns it a graphic
+		// that isn't an icon, so a button for an empty slot shows only its
+		// caption.
 		const JE_byte item = items->weapon[FRONT_WEAPON].id;
 		return (ButtonArt){ &shopSpriteSheet, item ? weaponPort[item].itemgraphic : 0, shop_palette(), fire_on || touchStick ? "FIRE" : "OFF" };
 	}
@@ -753,11 +785,12 @@ static ButtonArt button_art(int button)
 	{
 		if (modeButtonFiresSpecial())
 			return special_art;
+		if (swap_special() != 0)
+			return (ButtonArt){ &spriteSheet10, special[swap_special()].itemgraphic, level_palette(), "SWAP" };
 
-		const JE_byte modes = weaponPort[items->weapon[REAR_WEAPON].id].opnum;
-		const char *const caption = modes < 2 ? "MODE" : player[0].weapon_mode == 2 ? "MODE 2" : "MODE 1";
-		const JE_byte item = items->weapon[REAR_WEAPON].id;
-		return (ButtonArt){ &shopSpriteSheet, item ? weaponPort[item].itemgraphic : 0, shop_palette(), caption };
+		const JE_byte item = rear_items()->weapon[REAR_WEAPON].id;
+		const char *const caption = player[0].weapon_mode == 2 ? "MODE 2" : "MODE 1";
+		return (ButtonArt){ &shopSpriteSheet, weaponPort[item].itemgraphic, shop_palette(), caption };
 	}
 	default:
 		return (ButtonArt){ NULL, 0, NULL, "MENU" };

@@ -781,7 +781,9 @@ void JE_doSpecialShot(JE_byte playerNum, uint *armor, uint *shield)
 		const bool specialButton = false, specialButtonPressed = false;
 #endif
 
-		if (specialButtonPressed || (superArcadeMode > 0 && (button[2-1] || button[3-1])))
+		// A super arcade ship fires its special weapon repeatedly while a
+		// sidekick button or the special button is held.
+		if (specialButtonPressed || (superArcadeMode > 0 && (button[2-1] || button[3-1] || specialButton)))
 		{
 			fireButtonHeld = false;
 		}

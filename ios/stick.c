@@ -41,6 +41,8 @@ int stick_piece_at(const StickCluster *cluster, float x, float y, float reach)
 
 	if (u >= cluster->band && v >= cluster->band)
 		return STICK_PIECE_FIRE;
+	if (cluster->segments == 0)
+		return STICK_PIECE_NONE;
 
 	// The diagonal through the corner separates the side strip from the top
 	// strip. When the number of segments is odd, the middle segment is on
@@ -131,11 +133,14 @@ StickPoint stick_segment_middle(const StickCluster *cluster, int segment, float 
 	if (s0 < total / 2 - EPSILON && s1 > total / 2 + EPSILON)
 		return from_local(cluster, half, half);
 
+	// A segment that ends at the diagonal is narrow there. Its square goes
+	// in the middle of the part that is clear of the band's corner, or at
+	// the segment's other end when that part is shorter than the square.
 	float s = (s0 + s1) / 2;
 	if (fabsf(s1 - total / 2) < EPSILON)
-		s = s0 + art / 2;
+		s = fmaxf(s0 + (s1 - half - s0) / 2, s0 + art / 2);
 	else if (fabsf(s0 - total / 2) < EPSILON)
-		s = s1 - art / 2;
+		s = fminf(s1 - (s1 - s0 - half) / 2, s1 - art / 2);
 
 	if (s < total / 2)
 		return from_local(cluster, half, extent(cluster) - s);

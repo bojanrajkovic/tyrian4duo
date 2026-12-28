@@ -122,15 +122,23 @@ FIRE button      -- turn the main weapons off or on. While they're off, the
                     firing, so the generator's power goes to the shield. The
                     weapons are on when a level starts.
 LEFT, RIGHT      -- fire the left or right sidekick; each button shows its
-                    sidekick's icon
+                    sidekick's icon. Each appears when the ship has a
+                    sidekick on that side.
 MODE button      -- change the rear weapon's mode; it shows the rear weapon's
-                    icon
+                    icon. It appears when the rear weapon has two modes.
 SPECIAL button   -- fire the special weapon; it shows the special weapon's
                     icon. It appears when the ship has a special weapon. It
                     replaces the MODE button when the rear weapon has only
                     one mode, and is a separate button when the rear weapon
                     has two. Lifting the steering finger and touching again
                     also fires the special weapon.
+SWAP button      -- in super arcade mode, change to the ship's other special
+                    weapon; it shows that weapon's icon. In that mode, the
+                    SPECIAL button fires repeatedly while it's held.
+
+A level shows a button only while pressing it does something. When the ship
+has no sidekicks, no special weapon, and a rear weapon with one mode, the
+level shows only the MENU and FIRE buttons.
 
 Setup has a Buttons setting that puts the buttons shown in a level on the left
 or the right, for steering with either thumb. The MENU button stays at the top
@@ -146,10 +154,11 @@ finger lifts. The main weapons fire only while a finger holds the FIRE
 button.
 
 With Stick, the level's buttons form a cluster. The FIRE button is in one
-corner, and the other buttons are in a band along two of its sides. The
-cluster covers a lower corner of the playfield. Changing the Steering setting
-moves the buttons to the other side. By default, they're on the left with
-Drag and on the right with Stick, where a game controller has its buttons.
+corner, and the level's other buttons share a band along two of the FIRE
+button's sides. The cluster covers a lower corner of the playfield. Changing
+the Steering setting moves the buttons to the other side. By default, they're
+on the left with Drag and on the right with Stick, where a game controller
+has its buttons.
 ios/stick_test.c tests the cluster's shapes and the stick's speeds. Its first
 lines give the command to run it.
 

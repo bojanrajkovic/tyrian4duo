@@ -9,8 +9,9 @@
 //    | 0 |   fire   |    bottom of the side strip, and the last segment is
 //    +---+----------+    at the far end of the top strip.
 //
-// With four segments, two are on each strip, and a diagonal through the band's
-// corner separates the second from the third.
+// With an even number of segments, half are on each strip, and a diagonal
+// through the band's corner separates the two halves. A single segment is the
+// whole band. A cluster with no segments is the fire button alone.
 //
 // This file has no dependencies, so that stick_test.c can run on any machine.
 
@@ -30,7 +31,7 @@ typedef struct
 	float fire;       // the length of the fire button's sides
 	float band;       // the band's thickness
 	bool band_right;  // the side strip is at the fire button's right, not its left
-	int segments;     // 3 or 4
+	int segments;     // 0 to 4
 } StickCluster;
 
 enum
@@ -52,8 +53,7 @@ int stick_piece_at(const StickCluster *cluster, float x, float y, float reach);
 int stick_segment_outline(const StickCluster *cluster, int segment, float inset, StickPoint corners[6]);
 
 // Returns the middle of the square where a segment shows its icon and
-// caption. The square's sides are `art` long. A segment that ends at the
-// diagonal is narrow at that end, so its square goes at the other end.
+// caption. The square's sides are `art` long.
 StickPoint stick_segment_middle(const StickCluster *cluster, int segment, float art);
 
 // Converts a finger's offset from the stick's center, `dx` and `dy`, to the

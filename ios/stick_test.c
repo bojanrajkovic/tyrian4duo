@@ -80,21 +80,15 @@ static void test_inset_outline_stays_in_segment(const StickCluster *cluster)
 	{
 		StickPoint corners[6];
 		const int count = stick_segment_outline(cluster, i, 2, corners);
-		float x = 0, y = 0;
-		for (int j = 0; j < count; ++j)
-		{
-			x += corners[j].x / count;
-			y += corners[j].y / count;
-		}
-		for (int j = 0; j < count; ++j)
-		{
-			// A point just inside each corner, toward the outline's middle.
-			const float px = corners[j].x + (x - corners[j].x) * 0.02f, py = corners[j].y + (y - corners[j].y) * 0.02f;
-			assert(stick_piece_at(cluster, px, py, 0) == i);
-		}
-
 		const StickPoint middle = stick_segment_middle(cluster, i, 0.85f * cluster->band);
 		assert(stick_piece_at(cluster, middle.x, middle.y, 0) == i);
+
+		for (int j = 0; j < count; ++j)
+		{
+			// A point just inside each corner, toward the icon's middle.
+			const float px = corners[j].x + (middle.x - corners[j].x) * 0.02f, py = corners[j].y + (middle.y - corners[j].y) * 0.02f;
+			assert(stick_piece_at(cluster, px, py, 0) == i);
+		}
 	}
 }
 
@@ -137,7 +131,7 @@ static void test_stick_speed(void)
 
 int main(void)
 {
-	for (int segments = 3; segments <= 4; ++segments)
+	for (int segments = 0; segments <= 4; ++segments)
 	{
 		for (int band_right = 0; band_right <= 1; ++band_right)
 		{
