@@ -195,7 +195,16 @@ screen keyboard appears only when the game asks for a name, and it goes away
 when that dialog closes.
 
 The iOS app stays in landscape, because the game's screen is wider than it is
-tall. A level's buttons are in a column beside the picture. When
+tall. On iPad and on iPhone Duo's inner screen, the system turns an app's
+window with the device whatever orientations the app lists. There, the app
+asks the system to lock the window's orientation while the window is in
+landscape. It releases the lock only while the device is held in the opposite
+landscape orientation, so that the system can turn the window over. A game
+that opens in a portrait window stays in portrait until the device first
+turns. ios/orientation_test.c tests when the app locks the orientation and
+when it releases the lock.
+
+A level's buttons are in a column beside the picture. When
 the picture fills the window's width, as on iPhone Duo's inner screen, the
 column covers the edge of the playfield.
 

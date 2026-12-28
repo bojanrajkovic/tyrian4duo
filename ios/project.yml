@@ -23,6 +23,7 @@ targetTemplates:
       - path: touch.c
       - path: finger.c
       - path: stick.c
+      - path: orientation.c
       - path: saves.m
       - path: savesync.c
       - path: replay.c
@@ -129,9 +130,10 @@ targets:
         # Lets an iPhone with a 120 Hz display refresh faster than 60 Hz.
         CADisableMinimumFrameDurationOnPhone: true
         # The game's screen is wider than it is tall, so the app stays in
-        # landscape. iPad and iPhone Duo's inner display rotate and resize
-        # the window whatever is listed here. The app uses the landscape
-        # layout in a tall window too.
+        # landscape. On iPad and on iPhone Duo's inner screen, the system
+        # turns the window with the device whatever orientations this key
+        # lists, so ios/scene.m also asks the system to lock a landscape
+        # window's orientation.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
