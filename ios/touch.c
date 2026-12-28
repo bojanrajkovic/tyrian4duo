@@ -453,6 +453,34 @@ static void drag_to(float x, float y)
 	drag_y = y;
 }
 
+// Marks a button as held by `finger` and presses the button's key. With the
+// Steering setting at Drag, pressing the fire button also turns the main
+// weapons off or on.
+static void press_button(int button, SDL_FingerID finger)
+{
+	button_held[button] = true;
+	button_finger[button] = finger;
+	if (button == BUTTON_FIRE && !touchStick)
+		fire_on = !fire_on;
+
+	if (key_release_waiting[button])
+	{
+		key_release_waiting[button] = false;
+		push_button_key(button, false);
+	}
+	push_button_key(button, true);
+	key_press_time[button] = SDL_GetTicks();
+	key_press_take[button] = drag_takes;
+}
+
+// Marks a button as released. ios_touch_poll releases the button's key once
+// the game has had time to read the press.
+static void release_button(int button)
+{
+	button_held[button] = false;
+	key_release_waiting[button] = true;
+}
+
 void ios_touch_event(const SDL_TouchFingerEvent *finger)
 {
 	int output_w, output_h;
@@ -481,18 +509,7 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 		{
 			if (button_shown(i) && !button_held[i] && button_touched(i, x, y))
 			{
-				button_held[i] = true;
-				button_finger[i] = finger->fingerId;
-				if (i == BUTTON_FIRE && !touchStick)
-					fire_on = !fire_on;
-				if (key_release_waiting[i])
-				{
-					key_release_waiting[i] = false;
-					push_button_key(i, false);
-				}
-				push_button_key(i, true);
-				key_press_time[i] = SDL_GetTicks();
-				key_press_take[i] = drag_takes;
+				press_button(i, finger->fingerId);
 				return;
 			}
 		}
@@ -528,7 +545,25 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 		break;
 
 	case SDL_FINGERMOTION:
-		if (dragging && finger->fingerId == drag_finger)
+		// A finger that holds the cluster's fire button also presses a
+		// button in the band when it slides onto that button, and releases
+		// that button when it slides off. The fire button stays held until
+		// the finger lifts, so one thumb can fire the main weapons and press
+		// another button.
+		if (stick_steers() && button_held[BUTTON_FIRE] && finger->fingerId == button_finger[BUTTON_FIRE])
+		{
+			for (int segment = 0; segment < cluster.segments; ++segment)
+			{
+				const int i = cluster_button[segment];
+				const bool touched = button_touched(i, x, y);
+				if (touched && !button_held[i])
+					press_button(i, finger->fingerId);
+				else if (!touched && button_held[i] && finger->fingerId == button_finger[i])
+					release_button(i);
+			}
+			ios_touch_poll();
+		}
+		else if (dragging && finger->fingerId == drag_finger)
 		{
 			// In a level, each tick reads where the finger is instead.
 			if (!mouseRelativeEnabled)
@@ -541,18 +576,24 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 		break;
 
 	case SDL_FINGERUP:
+	{
+		// Releases every button that the finger holds. After a slide from
+		// the fire button onto a button in the band, the finger holds both.
+		bool released = false;
 		for (int i = 0; i < BUTTON_COUNT; ++i)
 		{
 			if (button_held[i] && finger->fingerId == button_finger[i])
 			{
-				button_held[i] = false;
-				key_release_waiting[i] = true;
-				ios_touch_poll();
-				return;
+				release_button(i);
+				released = true;
 			}
 		}
 
-		if (dragging && finger->fingerId == drag_finger)
+		if (released)
+		{
+			ios_touch_poll();
+		}
+		else if (dragging && finger->fingerId == drag_finger)
 		{
 			if (mouseRelativeEnabled)
 				drag_to(x, y);
@@ -562,6 +603,7 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 			ios_touch_poll();
 		}
 		break;
+	}
 	}
 }
 

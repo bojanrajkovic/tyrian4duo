@@ -27,7 +27,8 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   them off, you can keep dodging while the generator recharges the shield.
 - **Steer with a stick.** A setting replaces the drag with a stick that
   appears under your thumb. You then hold FIRE to shoot, and the other buttons
-  are in a band along two sides of the FIRE button.
+  are in a band along two sides of the FIRE button. Slide your thumb from FIRE
+  onto one of them to press it without letting go of FIRE.
 - **Either thumb.** A setting puts the buttons on the left or the right.
 - **Haptics.** An iPhone plays a haptic when the ship picks something up,
   takes a hit to its armor, or is lost. A setting turns haptics off.
