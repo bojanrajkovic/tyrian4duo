@@ -43,12 +43,10 @@ const char *const scaling_mode_names[ScalingMode_MAX] = {
 };
 
 int fullscreen_display;
-#if defined(__TVOS__)
-// With square pixels the picture is 8:5 and fills 90% of a 16:9 TV's width.
-// At 4:3 it fills 75%.
-ScalingMode scaling_mode = SCALE_ASPECT_8_5;
-#elif defined(__IPHONEOS__)
-// Fill the screen at the aspect ratio of the monitors the game was drawn for.
+#if defined(__IPHONEOS__)
+// Fit the picture to the screen at 4:3, the aspect ratio of the monitors that
+// the game was drawn for. With square pixels, the art is a fifth wider than
+// it looked on those monitors.
 ScalingMode scaling_mode = SCALE_ASPECT_4_3;
 #else
 ScalingMode scaling_mode = SCALE_INTEGER;
