@@ -3588,6 +3588,29 @@ void JE_pauseGame(void)
 	mouseSetRelative(true);
 }
 
+// The opaque pixels of the first player's ship as this tick drew it, and the
+// outline to draw around them. A tick that draws the ship sets `pending`, and
+// the next tick clears it.
+static Uint8 ship_mask[OUTLINE_MASK_WIDTH * OUTLINE_MASK_HEIGHT];
+static struct
+{
+	bool pending;
+	int x, y;  // of the mask's top left corner on the screen
+	Uint8 color;
+} ship_outline;
+
+void draw_ship_outline(void)
+{
+	if (!ship_outline.pending)
+		return;
+
+	// The positions of the ship's other drawings count up from 0 and never
+	// reach UINT16_MAX.
+	interp_owner_at(INTERP_PLAYER, 0, UINT16_MAX);
+	blit_mask_outline(VGAScreen, ship_outline.x, ship_outline.y, ship_mask, ship_outline.color);
+	interp_owner(INTERP_NONE, 0);
+}
+
 void JE_playerMovement(Player *this_player,
                        JE_byte inputDevice,
                        JE_byte playerNum_,
@@ -4357,19 +4380,26 @@ redo:
 		{
 			if (SHIP_OUTLINE_SHOWS_STATUS)
 			{
-				// Draw the outline before the ship, so the ship is on top. A
-				// ship is one 2x2 sprite, or two 2x2 sprites side by side.
-				const Uint8 color = ship_outline_color(this_player->shield, this_player->armor);
+				// Mark the ship's opaque pixels for draw_ship_outline. A ship
+				// is one 2x2 sprite, or two 2x2 sprites side by side. The
+				// mask's top left corner is at (this_player->x - 18,
+				// this_player->y - 8).
+				memset(ship_mask, 0, sizeof(ship_mask));
 				if (shipGr_ == 0 || shipGr_ == 1)
 				{
 					const unsigned int left = shipGr_ == 0 ? ship_sprite + 13 : 220, right = shipGr_ == 0 ? ship_sprite + 51 : 222;
-					blit_sprite2x2_outline(VGAScreen, this_player->x - 17, this_player->y - 7, *shipGrPtr_, left, color);
-					blit_sprite2x2_outline(VGAScreen, this_player->x + 7, this_player->y - 7, *shipGrPtr_, right, color);
+					sprite2x2_mark_mask(ship_mask, 1, 1, *shipGrPtr_, left);
+					sprite2x2_mark_mask(ship_mask, 25, 1, *shipGrPtr_, right);
 				}
 				else
 				{
-					blit_sprite2x2_outline(VGAScreen, this_player->x - 5, this_player->y - 7, *shipGrPtr_, ship_sprite, color);
+					sprite2x2_mark_mask(ship_mask, 13, 1, *shipGrPtr_, ship_sprite);
 				}
+
+				ship_outline.x = this_player->x - 18;
+				ship_outline.y = this_player->y - 8;
+				ship_outline.color = ship_outline_color(this_player->shield, this_player->armor);
+				ship_outline.pending = true;
 			}
 
 			if (shipGr_ == 0)
@@ -4409,6 +4439,14 @@ redo:
 					ship_banking = 2;
 					break;
 				}
+				if (SHIP_OUTLINE_SHOWS_STATUS && ship_banking != 0)
+				{
+					// Mark the wing tip that the switch above drew on the side
+					// that the ship banks to.
+					static const unsigned int wing_tips[] = { 40, 39, 0, 58, 59 };
+					sprite2_mark_mask(ship_mask, ship_banking < 0 ? 1 : 37, 15, *shipGrPtr_, wing_tips[ship_banking + 2]);
+				}
+
 				if (ship_banking != 0)  // NortSparks
 				{
 					if (shotRepeat[SHOT_NORTSPARKS] > 0)
@@ -4857,6 +4895,8 @@ void JE_mainGamePlayerFunctions(void)
 	}
 	else
 	{
+		ship_outline.pending = false;
+
 		interp_owner(INTERP_PLAYER, 0);
 		JE_playerMovement(&player[0],
 		                  0, 1, shipGr, shipGrPtr,

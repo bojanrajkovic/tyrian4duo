@@ -132,11 +132,22 @@ void blit_sprite2x2_darken(SDL_Surface *, int x, int y, Sprite2_array, unsigned 
 void blit_sprite2x2_filter(SDL_Surface *, int x, int y, Sprite2_array, unsigned int index, Uint8 filter);
 void blit_sprite2x2_filter_clip(SDL_Surface *, int x, int y, Sprite2_array, unsigned int index, Uint8 filter);
 
-// Draws `color` on each of the sprite's opaque pixels and on the eight pixels
-// around each one. A caller that then draws the sprite at the same place
-// leaves a line of `color`, one pixel wide, around the sprite.
-void blit_sprite2_outline(SDL_Surface *, int x, int y, Sprite2_array, unsigned int index, Uint8 color);
-void blit_sprite2x2_outline(SDL_Surface *, int x, int y, Sprite2_array, unsigned int index, Uint8 color);
+// An outline mask has one byte for each pixel of a rectangle. A nonzero byte
+// marks an opaque pixel.
+enum { OUTLINE_MASK_WIDTH = 50, OUTLINE_MASK_HEIGHT = 30 };
+
+// Marks a sprite's opaque pixels in an outline mask. (x, y) is the sprite's
+// top left corner in the mask. It skips any pixel of the sprite that falls
+// outside the mask.
+void sprite2_mark_mask(Uint8 *mask, int x, int y, Sprite2_array, unsigned int index);
+void sprite2x2_mark_mask(Uint8 *mask, int x, int y, Sprite2_array, unsigned int index);
+
+// Draws a line of `color`, one pixel wide, around the shape marked in an
+// outline mask. It draws on each unmarked pixel that touches a marked pixel.
+// (x, y) is the mask's top left corner on the surface. The app reads the mask
+// again to draw each in-between frame, so leave the mask unchanged until the
+// next tick begins.
+void blit_mask_outline(SDL_Surface *, int x, int y, const Uint8 *mask, Uint8 color);
 
 void JE_loadMainShapeTables(const char *shpfile);
 void free_main_shape_tables(void);

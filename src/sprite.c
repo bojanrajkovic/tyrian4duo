@@ -688,12 +688,8 @@ void blit_sprite2_darken(SDL_Surface *surface, int x, int y, Sprite2_array sprit
 	}
 }
 
-void blit_sprite2_outline(SDL_Surface *surface, int x, int y, Sprite2_array sprite2s, unsigned int index, Uint8 color)
+void sprite2_mark_mask(Uint8 *mask, int x, int y, Sprite2_array sprite2s, unsigned int index)
 {
-	interp_record(INTERP_OP_SPRITE2_OUTLINE, surface, x, y, sprite2s.data, sprite2s.size, index, color);
-
-	assert(surface->format->BitsPerPixel == 8);
-
 	const Uint8 *data = sprite2s.data + SDL_SwapLE16(((Uint16 *)sprite2s.data)[index - 1]);
 
 	for (; *data != 0x0f; ++data)
@@ -708,9 +704,35 @@ void blit_sprite2_outline(SDL_Surface *surface, int x, int y, Sprite2_array spri
 		}
 
 		for (; count > 0; --count, ++data, ++x)
-			for (int row = MAX(y - 1, 0); row <= MIN(y + 1, surface->h - 1); ++row)
-				for (int column = MAX(x - 1, 0); column <= MIN(x + 1, surface->w - 1); ++column)
-					((Uint8 *)surface->pixels)[row * surface->pitch + column] = color;
+			if (x >= 0 && x < OUTLINE_MASK_WIDTH && y >= 0 && y < OUTLINE_MASK_HEIGHT)
+				mask[y * OUTLINE_MASK_WIDTH + x] = 1;
+	}
+}
+
+void blit_mask_outline(SDL_Surface *surface, int x, int y, const Uint8 *mask, Uint8 color)
+{
+	interp_record(INTERP_OP_MASK_OUTLINE, surface, x, y, mask, 0, 0, color);
+
+	assert(surface->format->BitsPerPixel == 8);
+
+	for (int row = 0; row < OUTLINE_MASK_HEIGHT; ++row)
+	{
+		for (int column = 0; column < OUTLINE_MASK_WIDTH; ++column)
+		{
+			if (mask[row * OUTLINE_MASK_WIDTH + column] != 0 ||
+			    x + column < 0 || x + column >= surface->w || y + row < 0 || y + row >= surface->h)
+			{
+				continue;
+			}
+
+			bool touches = false;
+			for (int near_row = MAX(row - 1, 0); near_row <= MIN(row + 1, OUTLINE_MASK_HEIGHT - 1); ++near_row)
+				for (int near_column = MAX(column - 1, 0); near_column <= MIN(column + 1, OUTLINE_MASK_WIDTH - 1); ++near_column)
+					touches |= mask[near_row * OUTLINE_MASK_WIDTH + near_column] != 0;
+
+			if (touches)
+				((Uint8 *)surface->pixels)[(y + row) * surface->pitch + x + column] = color;
+		}
 	}
 }
 
@@ -839,12 +861,12 @@ void blit_sprite2x2_filter(SDL_Surface *surface, int x, int y, Sprite2_array spr
 	blit_sprite2_filter(surface, x + 12, y + 14, sprite2s, index + 20, filter);
 }
 
-void blit_sprite2x2_outline(SDL_Surface *surface, int x, int y, Sprite2_array sprite2s, unsigned int index, Uint8 color)
+void sprite2x2_mark_mask(Uint8 *mask, int x, int y, Sprite2_array sprite2s, unsigned int index)
 {
-	blit_sprite2_outline(surface, x,      y,      sprite2s, index, color);
-	blit_sprite2_outline(surface, x + 12, y,      sprite2s, index + 1, color);
-	blit_sprite2_outline(surface, x,      y + 14, sprite2s, index + 19, color);
-	blit_sprite2_outline(surface, x + 12, y + 14, sprite2s, index + 20, color);
+	sprite2_mark_mask(mask, x,      y,      sprite2s, index);
+	sprite2_mark_mask(mask, x + 12, y,      sprite2s, index + 1);
+	sprite2_mark_mask(mask, x,      y + 14, sprite2s, index + 19);
+	sprite2_mark_mask(mask, x + 12, y + 14, sprite2s, index + 20);
 }
 
 void blit_sprite2x2_filter_clip(SDL_Surface *surface, int x, int y, Sprite2_array sprite2s, unsigned int index, Uint8 filter)

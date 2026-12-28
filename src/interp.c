@@ -237,8 +237,8 @@ static void draw(const Drawing *drawing, int x, int y, SDL_Surface *surface)
 	case INTERP_OP_SPRITE2_FILTER_CLIP:
 		blit_sprite2_filter_clip(surface, x, y, sprite2s, drawing->b, drawing->c);
 		break;
-	case INTERP_OP_SPRITE2_OUTLINE:
-		blit_sprite2_outline(surface, x, y, sprite2s, drawing->b, drawing->c);
+	case INTERP_OP_MASK_OUTLINE:
+		blit_mask_outline(surface, x, y, drawing->data, drawing->c);
 		break;
 	case INTERP_OP_PIXELS:
 		// Runs of pixels: offset, length, then the pixels.
@@ -313,8 +313,8 @@ static SDL_Rect bounds(const Drawing *drawing, int x, int y)
 	case INTERP_OP_SPRITE2_FILTER_CLIP:
 		rect = (SDL_Rect){ x, y, 12, sprite2_height(drawing->data, drawing->b) };
 		break;
-	case INTERP_OP_SPRITE2_OUTLINE:
-		rect = (SDL_Rect){ x - 1, y - 1, 12 + 2, sprite2_height(drawing->data, drawing->b) + 2 };
+	case INTERP_OP_MASK_OUTLINE:
+		rect = (SDL_Rect){ x, y, OUTLINE_MASK_WIDTH, OUTLINE_MASK_HEIGHT };
 		break;
 	case INTERP_OP_CLEAR:
 	case INTERP_OP_FILTER_SCREEN:
@@ -697,6 +697,12 @@ void interp_owner(InterpOwner new_owner, unsigned int index)
 {
 	owner = new_owner << 16 | (index & 0xffff);
 	ordinal = 0;
+}
+
+void interp_owner_at(InterpOwner new_owner, unsigned int index, Uint16 new_ordinal)
+{
+	interp_owner(new_owner, index);
+	ordinal = new_ordinal;
 }
 
 static Uint32 paused_owner;

@@ -99,8 +99,9 @@ dark. The outline is blue while the ship has any shield, and brighter with
 more shield points. So a weak shield at full strength has a dimmer outline
 than a strong one. With no shield left, the outline shows the armor. It's
 yellow at full armor, and it turns orange, red, and then dark red as the armor
-runs out. A level that tints the whole playfield one colour tints the outline
-too, so only the outline's brightness shows how much shield or armor is left.
+runs out. The app draws the outline over everything else in the playfield. It
+draws the outline after a level's tint, so the tint doesn't change the
+outline's colour.
 The iOS app declares itself a game, so iOS turns on Game Mode while the app is
 open. Game Mode reduces background activity and polls Bluetooth controllers
 more often.

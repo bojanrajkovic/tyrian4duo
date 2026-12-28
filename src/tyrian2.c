@@ -2569,6 +2569,8 @@ draw_player_shot_loop_end:
 		JE_filterScreen(levelFilter, levelBrightness);
 	}
 
+	draw_ship_outline();
+
 	draw_boss_bar();
 
 	JE_inGameDisplays();

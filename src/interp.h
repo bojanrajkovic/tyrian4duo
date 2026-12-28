@@ -73,7 +73,7 @@ typedef enum
 	INTERP_OP_SPRITE2_DARKEN,
 	INTERP_OP_SPRITE2_FILTER,
 	INTERP_OP_SPRITE2_FILTER_CLIP,
-	INTERP_OP_SPRITE2_OUTLINE,
+	INTERP_OP_MASK_OUTLINE,
 	INTERP_OP_PIXELS,  // recorded by interp_sync only
 } InterpOp;
 
@@ -88,6 +88,13 @@ void interp_end_tick(void);
 
 // Sets the owner of the drawings that follow.
 void interp_owner(InterpOwner owner, unsigned int index);
+
+// Sets the owner of the drawings that follow, and sets the first drawing's
+// position among the owner's drawings to `ordinal`. Use it for a drawing
+// that's made separately from the owner's other drawings. Pass a position that
+// the other drawings never reach, so that the drawing matches the same drawing
+// in the tick before.
+void interp_owner_at(InterpOwner owner, unsigned int index, Uint16 ordinal);
 
 // Between these two calls, drawings have no owner. interp_owner_resume
 // continues the owner's count of drawings where interp_owner_pause stopped it,
