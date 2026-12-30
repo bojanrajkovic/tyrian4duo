@@ -40,6 +40,7 @@ enum
 	BUTTON_RIGHT_SIDEKICK,
 	BUTTON_LEFT_SIDEKICK,
 	BUTTON_FIRE,
+	BUTTON_WEAPON,  // in a Destruct battle, switches to the next weapon
 	BUTTON_COUNT,
 };
 
@@ -69,6 +70,24 @@ static const float STICK_RADIUS = 40;
 enum { STICK_MAX_SPEED = 5, STICK_DISC_CORNERS = 40 };
 
 static SDL_FingerID button_finger[BUTTON_COUNT];
+
+// The state of a battle in the Destruct minigame.
+static bool battle;
+static const char *weapon_name = "";
+static unsigned int weapon_sprite;
+static bool weapon_ready;
+
+// The finger on the battlefield. A touch is a tap until the finger moves
+// SWIPE_SLOP points, and then it becomes a drag. The drag's distance starts at
+// zero there, so the crosshair doesn't jump when a drag begins. A finger that
+// stays still for SWIPE_HOLD_MS is resting.
+static const float SWIPE_SLOP = 6;
+enum { SWIPE_HOLD_MS = 150 };
+static bool swipe_down, swipe_drags;
+static SDL_FingerID swipe_finger;
+static float swipe_x, swipe_y;  // in renderer pixels
+static Uint32 swipe_down_at;
+static IosSwipe swipe_news;  // what the finger did since the last ios_touch_take_swipe call
 
 static bool dragging;
 static SDL_FingerID drag_finger;
@@ -111,6 +130,7 @@ static SDL_Scancode button_scancode(int button)
 	case BUTTON_REAR_MODE:      return keySettings[KEY_SETTING_CHANGE_FIRE];
 	case BUTTON_LEFT_SIDEKICK:  return keySettings[KEY_SETTING_LEFT_SIDEKICK];
 	case BUTTON_RIGHT_SIDEKICK: return keySettings[KEY_SETTING_RIGHT_SIDEKICK];
+	case BUTTON_WEAPON:         return SDL_SCANCODE_PAGEUP;  // the key that changes the right-hand player's weapon in Destruct
 	default:                    return SDL_SCANCODE_ESCAPE;
 	}
 }
@@ -137,8 +157,9 @@ static int swap_special(void)
 	return a == b ? 0 : player[0].items.special == a ? b : a;
 }
 
-// The menu button is always shown. Each of the others is shown only in a
-// level, and only while pressing it does something.
+// The menu button is always shown. The weapon button is shown only in a
+// Destruct battle. Each of the others is shown only in a level, and only while
+// pressing it does something.
 static bool button_shown(int button)
 {
 #ifdef __TVOS__
@@ -157,6 +178,8 @@ static bool button_shown(int button)
 
 	if (button == BUTTON_MENU)
 		return true;
+	if (button == BUTTON_WEAPON)
+		return battle;
 	if (!level_buttons)
 		return false;
 
@@ -261,11 +284,11 @@ void ios_layout(const SDL_Rect *picture, int output_w, int output_h)
 	const float scale = ios_window_edges(main_window, &top, &left, &bottom, &right);
 	const SDL_FRect safe = { left * scale, top * scale, output_w - (left + right) * scale, output_h - (top + bottom) * scale };
 
-	// Collects the level's buttons that are shown into `order`, from the
-	// bottom of the column to the top.
-	static const int column[5] = { BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK, BUTTON_REAR_MODE, BUTTON_SPECIAL, BUTTON_FIRE };
-	int order[5], count = 0, shown = 0;
-	for (int i = 0; i < 5; ++i)
+	// Collects every visible button except the menu button into `order`, from
+	// the bottom of the column to the top.
+	static const int column[] = { BUTTON_WEAPON, BUTTON_LEFT_SIDEKICK, BUTTON_RIGHT_SIDEKICK, BUTTON_REAR_MODE, BUTTON_SPECIAL, BUTTON_FIRE };
+	int order[SDL_arraysize(column)], count = 0, shown = 0;
+	for (size_t i = 0; i < SDL_arraysize(column); ++i)
 	{
 		if (button_shown(column[i]))
 		{
@@ -452,6 +475,69 @@ static void drag_to(float x, float y)
 	drag_y = y;
 }
 
+void ios_touch_battle(bool running)
+{
+	if (battle == running)
+		return;  // a new round started, so keep tracking a finger that's already down
+
+	battle = running;
+	swipe_down = false;
+	swipe_news = (IosSwipe){ 0 };
+}
+
+void ios_touch_show_weapon(const char *name, unsigned int sprite, bool ready)
+{
+	weapon_name = name;
+	weapon_sprite = sprite;
+	weapon_ready = ready;
+}
+
+IosSwipe ios_touch_take_swipe(void)
+{
+	IosSwipe swipe = swipe_news;
+	swipe.dragging = swipe_down && swipe_drags;
+	swipe.resting = swipe_down && !swipe_drags && SDL_GetTicks() - swipe_down_at >= SWIPE_HOLD_MS;
+	if (swipe.resting || swipe.tapped)
+	{
+		Sint32 x = (Sint32)swipe_x, y = (Sint32)swipe_y;
+		mapWindowPointToScreen(&x, &y);
+		swipe.x = x;
+		swipe.y = y;
+	}
+	swipe_news = (IosSwipe){ 0 };
+	return swipe;
+}
+
+static void swipe_to(float x, float y)
+{
+	float dx = x - swipe_x, dy = y - swipe_y;
+
+	if (!swipe_drags)
+	{
+		if (SDL_sqrtf(dx * dx + dy * dy) < SWIPE_SLOP * pixels_per_point)
+			return;
+		swipe_drags = true;
+		swipe_news.drag_began_up = -dy > SDL_fabsf(dx);
+	}
+	else
+	{
+		scaleWindowDistanceToScreen(&dx, &dy);
+		swipe_news.dx += dx;
+		swipe_news.dy += dy;
+	}
+	swipe_x = x;
+	swipe_y = y;
+}
+
+static void end_swipe(void)
+{
+	swipe_down = false;
+	if (swipe_drags)
+		swipe_news.drag_ended = true;
+	else
+		swipe_news.tapped = true;
+}
+
 void ios_touch_event(const SDL_TouchFingerEvent *finger)
 {
 	int output_w, output_h;
@@ -496,7 +582,19 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 			}
 		}
 
-		if (!dragging)
+		if (battle)
+		{
+			if (!swipe_down)
+			{
+				swipe_down = true;
+				swipe_drags = false;
+				swipe_finger = finger->fingerId;
+				swipe_x = x;
+				swipe_y = y;
+				swipe_down_at = SDL_GetTicks();
+			}
+		}
+		else if (!dragging)
 		{
 			dragging = true;
 			drag_finger = finger->fingerId;
@@ -527,7 +625,9 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 		break;
 
 	case SDL_FINGERMOTION:
-		if (dragging && finger->fingerId == drag_finger)
+		if (swipe_down && finger->fingerId == swipe_finger)
+			swipe_to(x, y);
+		else if (dragging && finger->fingerId == drag_finger)
 		{
 			// In a level, each tick reads where the finger is instead.
 			if (!mouseRelativeEnabled)
@@ -551,7 +651,11 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 			}
 		}
 
-		if (dragging && finger->fingerId == drag_finger)
+		if (swipe_down && finger->fingerId == swipe_finger)
+		{
+			end_swipe();
+		}
+		else if (dragging && finger->fingerId == drag_finger)
 		{
 			if (mouseRelativeEnabled)
 				drag_to(x, y);
@@ -736,10 +840,10 @@ void ios_touch_lead(float back, float *lead_x, float *lead_y)
 	*lead_y = SDL_clamp(pending_y + dy + back_y, SDL_max(room_min.y + back_y, -(float)MAX_LEAD), SDL_min(room_max.y + back_y, (float)MAX_LEAD));
 }
 
-// The icon and caption that a button shows in a level. The icon is the sprite
-// of the item the button controls. It comes from one of the game's sprite
-// sheets and uses the palette the game draws that sheet with. The caption goes
-// under the icon.
+// The icon and caption that a button shows in a level or a Destruct battle. The
+// icon is the sprite of the item the button controls. It comes from one of the
+// game's sprite sheets and uses the palette the game draws that sheet with. The
+// caption goes under the icon.
 typedef struct
 {
 	const Sprite2_array *sheet;
@@ -751,6 +855,11 @@ typedef struct
 	// caption. `ammo_lit` of the bar's AMMO_BAR_WIDTH columns are lit.
 	bool limited_ammo;
 	int ammo_lit;
+
+	// True when the icon is a single 12-pixel-wide sprite, like the ones for
+	// Destruct's weapons. The button shows that sprite at twice its size. Other
+	// icons are made of four such sprites.
+	bool small_icon;
 } ButtonArt;
 
 // The palettes of the shop and of a level's status panel.
@@ -812,6 +921,8 @@ static ButtonArt button_art(int button)
 		const char *const caption = player[0].weapon_mode == 2 ? "MODE 2" : "MODE 1";
 		return (ButtonArt){ &shopSpriteSheet, weaponPort[item].itemgraphic, shop_palette(), caption };
 	}
+	case BUTTON_WEAPON:
+		return (ButtonArt){ &destructSpriteSheet, weapon_sprite, palettes[pcxpal[11 - 1]], weapon_name, .small_icon = true };
 	default:
 		return (ButtonArt){ NULL, 0, NULL, "MENU" };
 	}
@@ -822,17 +933,20 @@ static ButtonArt button_art(int button)
 // filtering blurs only the pixels' edges.
 enum { ART_SIZE = 40, ART_TEXELS = 4 };
 
+// The widest caption, a Destruct weapon's name, fits in this many columns.
+enum { INK_COLUMNS = 80 };
+
 // Returns the smallest rectangle that contains every nonzero pixel in the
-// surface's first ART_SIZE rows and columns. The rectangle's width is zero
-// when all of those pixels are zero.
+// surface's first ART_SIZE rows and INK_COLUMNS columns. The rectangle's width
+// is zero when all of those pixels are zero.
 static SDL_Rect ink_bounds(const SDL_Surface *surface)
 {
-	int left = ART_SIZE, top = ART_SIZE, right = 0, bottom = 0;
+	int left = INK_COLUMNS, top = ART_SIZE, right = 0, bottom = 0;
 
 	for (int y = 0; y < ART_SIZE; ++y)
 	{
 		const Uint8 *const row = (const Uint8 *)surface->pixels + y * surface->pitch;
-		for (int x = 0; x < ART_SIZE; ++x)
+		for (int x = 0; x < INK_COLUMNS; ++x)
 		{
 			if (row[x] != 0)
 			{
@@ -849,22 +963,22 @@ static SDL_Rect ink_bounds(const SDL_Surface *surface)
 
 // Copies the pixels of `surface` inside `ink` onto `art`, converting each
 // palette index to its color in `palette` and enlarging each pixel to a block
-// of texels. It centers `ink` across the art and puts the middle of `ink`
-// `middle` game pixels below the art's top edge. The nonzero pixels can be
-// anywhere in a sprite's box or a caption's text width, and at this size an
-// error of half a pixel is visible.
-static void add_to_art(Uint32 *art, const SDL_Surface *surface, SDL_Rect ink, float middle, const SDL_Color *palette)
+// of `scale` by `scale` texels. It centers `ink` across the art and puts the
+// middle of `ink` `middle` game pixels below the art's top edge. The nonzero
+// pixels can be anywhere in a sprite's box or a caption's text width, and at
+// this size an error of half a pixel is visible.
+static void add_to_art(Uint32 *art, const SDL_Surface *surface, SDL_Rect ink, int scale, float middle, const SDL_Color *palette)
 {
-	const int left = (ART_SIZE - ink.w) * ART_TEXELS / 2;
-	const int top = (int)((middle - ink.h / 2.f) * (float)ART_TEXELS);
+	const int left = (ART_SIZE * ART_TEXELS - ink.w * scale) / 2;
+	const int top = (int)(middle * (float)ART_TEXELS - (float)(ink.h * scale) / 2);
 
-	for (int y = SDL_max(-top, 0); y < ink.h * ART_TEXELS && top + y < ART_SIZE * ART_TEXELS; ++y)
+	for (int y = SDL_max(-top, 0); y < ink.h * scale && top + y < ART_SIZE * ART_TEXELS; ++y)
 	{
-		const Uint8 *const row = (const Uint8 *)surface->pixels + (ink.y + y / ART_TEXELS) * surface->pitch + ink.x;
-		for (int x = 0; x < ink.w * ART_TEXELS; ++x)
+		const Uint8 *const row = (const Uint8 *)surface->pixels + (ink.y + y / scale) * surface->pitch + ink.x;
+		for (int x = 0; x < ink.w * scale; ++x)
 		{
-			const SDL_Color color = palette[row[x / ART_TEXELS]];
-			if (row[x / ART_TEXELS] != 0)
+			const SDL_Color color = palette[row[x / scale]];
+			if (row[x / scale] != 0)
 				art[(top + y) * ART_SIZE * ART_TEXELS + left + x] = 0xff000000u | color.r << 16 | color.g << 8 | color.b;
 		}
 	}
@@ -914,10 +1028,13 @@ static SDL_Texture *button_art_texture(SDL_Renderer *renderer, int button)
 	if (art.sprite > 0 && art.sheet->data != NULL)
 	{
 		SDL_FillRect(scratch, NULL, 0);
-		blit_sprite2x2(scratch, (ART_SIZE - 24) / 2, 2, *art.sheet, art.sprite);
+		if (art.small_icon)
+			blit_sprite2(scratch, 0, 0, *art.sheet, art.sprite);
+		else
+			blit_sprite2x2(scratch, (ART_SIZE - 24) / 2, 2, *art.sheet, art.sprite);
 
 		const SDL_Rect ink = ink_bounds(scratch);
-		add_to_art(pixels, scratch, ink, ART_ICON_MIDDLE, art.palette);
+		add_to_art(pixels, scratch, ink, art.small_icon ? 2 * ART_TEXELS : ART_TEXELS, ART_ICON_MIDDLE, art.palette);
 		icon = icon || ink.w > 0;
 	}
 
@@ -925,7 +1042,9 @@ static SDL_Texture *button_art_texture(SDL_Renderer *renderer, int button)
 	JE_outText(scratch, 2, ART_SIZE - 12, art.caption, 15, 6);
 
 	const SDL_Rect ink = ink_bounds(scratch);
-	add_to_art(pixels, scratch, ink, icon ? ART_CAPTION_BOTTOM - ink.h / 2.f : (float)ART_SIZE / 2, shop_palette());
+	// A caption wider than the art is drawn smaller, so that it fits.
+	const int scale = ink.w > ART_SIZE ? ART_SIZE * ART_TEXELS / ink.w : ART_TEXELS;
+	add_to_art(pixels, scratch, ink, scale, icon ? ART_CAPTION_BOTTOM - (float)(ink.h * scale) / (2 * ART_TEXELS) : (float)ART_SIZE / 2, shop_palette());
 
 	if (art.limited_ammo)
 	{
@@ -1028,16 +1147,19 @@ void ios_touch_draw(SDL_Renderer *renderer)
 			SDL_RenderDrawRectF(renderer, &rect);
 		}
 
-		// In a level, each button also shows the item it controls.
-		SDL_Texture *const art = mouseRelativeEnabled ? button_art_texture(renderer, i) : NULL;
+		// In a level or a Destruct battle, each button also shows the item
+		// it controls.
+		SDL_Texture *const art = mouseRelativeEnabled || battle ? button_art_texture(renderer, i) : NULL;
 		const float edge = rect.w / 16;
 		const SDL_FRect inside = { rect.x + edge, rect.y + edge, rect.w - 2 * edge, rect.h - 2 * edge };
 
 		if (art != NULL)
 		{
-			// Dim the fire button's art while the weapons are off, and the
-			// special weapon's art while that weapon recharges.
-			const bool dim = (i == BUTTON_FIRE && !fire_on && !touchStick) || (button_fires_special(i) && !special_weapon_ready());
+			// Dim the fire button's art while the weapons are off. Dim the
+			// art of the special weapon or the Destruct weapon while that
+			// weapon recharges.
+			const bool dim = (i == BUTTON_FIRE && !fire_on && !touchStick) || (button_fires_special(i) && !special_weapon_ready()) ||
+			                 (i == BUTTON_WEAPON && !weapon_ready);
 			SDL_SetTextureAlphaMod(art, dim ? 150 : 255);
 			SDL_RenderCopyF(renderer, art, NULL, &inside);
 		}

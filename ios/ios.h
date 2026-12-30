@@ -55,6 +55,34 @@ void ios_touch_level_started(void);
 // no tick is taking the drag, such as when the level is paused.
 void ios_touch_lead(float back, float *lead_x, float *lead_y);
 
+// What the finger did on the battlefield of the Destruct minigame since the
+// last tick. Distances and positions are in game pixels.
+typedef struct
+{
+	bool resting;        // a finger is down and has stayed still for a moment
+	bool dragging;       // a finger is down and has moved far enough to be a drag
+	float dx, dy;        // how far the finger dragged
+	bool drag_began_up;  // a drag began, and the finger moved up more than sideways
+	bool drag_ended;     // the finger lifted after a drag
+	bool tapped;         // the finger lifted without dragging
+	int x, y;            // the finger's position when it rests or taps
+} IosSwipe;
+
+// Tells the touch code that a Destruct battle has started (`running` is true)
+// or that the player has gone back to the menus (`running` is false). During a
+// battle, the app shows the menu and weapon buttons, and it reads a finger
+// anywhere else as a swipe instead of as mouse input.
+void ios_touch_battle(bool running);
+
+// Returns what the finger did since the last call. Call it once every tick of
+// a battle.
+IosSwipe ios_touch_take_swipe(void);
+
+// Sets the weapon name and the sprite that the weapon button shows. `sprite` is
+// an index into the Destruct sprite sheet. The button is dim while `ready` is
+// false. `name` must stay valid until the battle ends.
+void ios_touch_show_weapon(const char *name, unsigned int sprite, bool ready);
+
 // Finds the app's iCloud Drive folder and brings the save file into agreement
 // with the copy there. Call it once, before the game first reads the save
 // file. Without iCloud, this function and ios_saves_sync leave the save file as
