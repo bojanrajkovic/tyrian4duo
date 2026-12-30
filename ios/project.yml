@@ -23,6 +23,7 @@ targetTemplates:
       - path: touch.c
       - path: finger.c
       - path: stick.c
+      - path: aim.c
       - path: orientation.c
       - path: saves.m
       - path: savesync.c

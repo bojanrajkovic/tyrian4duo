@@ -158,10 +158,12 @@ The iOS code is in `ios/`, and the engine changes are in `src/`.
 - With the environment variable `TYRIAN_INTERP_CHECK` set, the app prints the
   tick and frame rates and checks each tick's recorded drawings against the
   frame that the game drew.
-- The finger timing, the recording's file format, and the save sync each have
-  a test that runs on any machine: `ios/finger_test.c`,
-  `ios/replayfile_test.c`, and `ios/savesync_test.c`.
-  `ios/outline_test.c` tests the ship's outline and runs on a Mac.
+- These tests run on any machine:
+  - `ios/finger_test.c` tests the finger timing.
+  - `ios/aim_test.c` tests the aiming in Destruct.
+  - `ios/replayfile_test.c` tests the recording's file format.
+  - `ios/savesync_test.c` tests the save sync.
+- `ios/outline_test.c` tests the ship's outline and runs on a Mac.
 - `ios/upload.sh` uploads a build to App Store Connect for TestFlight.
 
 ## How this was built
