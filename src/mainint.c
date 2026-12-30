@@ -3189,7 +3189,7 @@ void JE_inGameDisplays(void)
 	}
 
 	/*Special Weapon?*/
-	if (player[0].items.special > 0)
+	if (special_icon_shown())
 		blit_sprite2x2(VGAScreen, 25, 1, spriteSheet10, special[player[0].items.special].itemgraphic);
 
 	/*Lives Left*/
@@ -3199,7 +3199,7 @@ void JE_inGameDisplays(void)
 		{
 			const uint extra_lives = *player[temp].lives - 1;
 
-			int y = (temp == 0 && player[0].items.special > 0) ? 35 : 15;
+			int y = (temp == 0 && special_icon_shown()) ? 35 : 15;
 			tempW = (temp == 0) ? 30: 270;
 
 			if (extra_lives >= 5)

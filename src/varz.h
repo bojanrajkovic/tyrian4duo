@@ -378,6 +378,14 @@ JE_word JE_portConfigs(void);
 // arcade ship. On iOS, the mode button then fires the special weapon.
 bool modeButtonFiresSpecial(void);
 
+// Returns true when the special weapon has recharged.
+bool special_weapon_ready(void);
+
+// Returns true when a level shows the special weapon's icon and ready light in
+// the playfield's top left corner. The iOS app leaves them out while a touch
+// button shows the weapon.
+bool special_icon_shown(void);
+
 /*SuperPixels*/
 void JE_doSP(JE_word x, JE_word y, JE_word num, JE_byte explowidth, JE_byte color);
 void JE_drawSP(void);

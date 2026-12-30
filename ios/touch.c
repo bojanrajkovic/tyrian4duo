@@ -181,6 +181,11 @@ static bool button_shown(int button)
 #endif
 }
 
+static bool button_fires_special(int button)
+{
+	return button == BUTTON_SPECIAL || (button == BUTTON_REAR_MODE && modeButtonFiresSpecial());
+}
+
 // Returns true while a level's steering finger is a stick and the level's
 // buttons are a cluster.
 static bool stick_steers(void)
@@ -413,6 +418,11 @@ bool ios_touch_special_held(void)
 	// ios_touch_poll delays this button's release as it delays a key release,
 	// so that the next tick still reads a short tap.
 	return button_shown(BUTTON_SPECIAL) && (button_held[BUTTON_SPECIAL] || key_release_waiting[BUTTON_SPECIAL]);
+}
+
+bool ios_touch_shows_special(void)
+{
+	return button_shown(button_fires_special(BUTTON_REAR_MODE) ? BUTTON_REAR_MODE : BUTTON_SPECIAL);
 }
 
 bool ios_touch_fire_on(void)
@@ -1025,8 +1035,10 @@ void ios_touch_draw(SDL_Renderer *renderer)
 
 		if (art != NULL)
 		{
-			// The fire button's art is dim while the weapons are off.
-			SDL_SetTextureAlphaMod(art, i == BUTTON_FIRE && !fire_on && !touchStick ? 150 : 255);
+			// Dim the fire button's art while the weapons are off, and the
+			// special weapon's art while that weapon recharges.
+			const bool dim = (i == BUTTON_FIRE && !fire_on && !touchStick) || (button_fires_special(i) && !special_weapon_ready());
+			SDL_SetTextureAlphaMod(art, dim ? 150 : 255);
 			SDL_RenderCopyF(renderer, art, NULL, &inside);
 		}
 

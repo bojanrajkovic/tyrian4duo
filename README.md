@@ -20,10 +20,11 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   weapons fire while your finger is down.
 - **Buttons show what they fire.** LEFT shows the left sidekick's icon and
   RIGHT shows the right sidekick's. MODE shows the rear weapon, and SPECIAL
-  shows the special weapon. A button appears only while it does something.
-  LEFT and RIGHT, for example, each appear only when the ship has a sidekick
-  on that side. When a sidekick has limited ammo, its button also shows how
-  much is left.
+  shows the special weapon. The special weapon's picture is dim while the
+  weapon recharges. A button appears only while it does something. LEFT and
+  RIGHT, for example, each appear only when the ship has a sidekick on that
+  side. When a sidekick has limited ammo, its button also shows how much is
+  left.
 - **Shield and armor on the ship.** The ship's outline is blue while the ship
   has shield, and brighter with more shield. Once the shield is gone, the
   outline shows the armor, from yellow at full armor down to dark red.

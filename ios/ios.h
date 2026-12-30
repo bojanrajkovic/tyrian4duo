@@ -33,6 +33,9 @@ void ios_touch_take_drag(int min_x, int max_x, int min_y, int max_y, int *dx, in
 // every tick of a level.
 bool ios_touch_special_held(void);
 
+// Returns true while one of the touch buttons shows the special weapon.
+bool ios_touch_shows_special(void);
+
 // Returns true while the steering finger fires the main weapons. With the
 // Steering setting at Drag, a tap on the fire button turns them off, and the
 // finger then moves the ship without firing. With the setting at Stick, the

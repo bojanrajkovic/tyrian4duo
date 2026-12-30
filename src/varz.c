@@ -684,15 +684,29 @@ void JE_specialComplete(JE_byte playerNum, JE_byte specialType)
 	}
 }
 
+bool special_weapon_ready(void)
+{
+	return shotRepeat[SHOT_SPECIAL] == 0 && specialWait == 0 && flareDuration == 0 && zinglonDuration < 2;
+}
+
+bool special_icon_shown(void)
+{
+#ifdef __IPHONEOS__
+	if (ios_touch_shows_special())
+		return false;
+#endif
+	return player[0].items.special > 0;
+}
+
 void JE_doSpecialShot(JE_byte playerNum, uint *armor, uint *shield)
 {
-	if (player[0].items.special > 0)
+	if (special_icon_shown())
 	{
 		// With no owner, the light that shows the weapon is ready stays in
 		// place when the pictures between ticks lead the ship.
 		interp_owner_pause();
 
-		if (shotRepeat[SHOT_SPECIAL] == 0 && specialWait == 0 && flareDuration < 2 && zinglonDuration < 2)
+		if (special_weapon_ready())
 			blit_sprite2(VGAScreen, 47, 4, spriteSheet9, 94);
 		else
 			blit_sprite2(VGAScreen, 47, 4, spriteSheet9, 93);
