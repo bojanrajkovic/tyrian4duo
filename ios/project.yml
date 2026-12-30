@@ -1,4 +1,4 @@
-# XcodeGen spec. Run ./build-sdl.sh once, then `xcodegen` in this directory to
+# XcodeGen spec. Run ./build-sdl.sh first, then `xcodegen` in this directory to
 # create OpenTyrian2000.xcodeproj.
 name: OpenTyrian2000
 options:

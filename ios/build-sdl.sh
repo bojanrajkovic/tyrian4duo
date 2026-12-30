@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the SDL2 submodule into build/SDL2.xcframework, a static library for
-# iOS and tvOS devices and simulators. Run once, and again after updating the
-# submodule.
+# iOS and tvOS devices and simulators. Run it once, and again whenever the
+# submodule or this script changes.
 #
 # Current Xcode rejects the iOS 9 and tvOS 9 deployment targets in SDL's own
 # Xcode project. This script builds SDL with newer deployment targets, and our
