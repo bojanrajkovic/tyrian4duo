@@ -159,6 +159,7 @@ The iOS code is in `ios/`, and the engine changes are in `src/`.
 - The finger timing, the recording's file format, and the save sync each have
   a test that runs on any machine: `ios/finger_test.c`,
   `ios/replayfile_test.c`, and `ios/savesync_test.c`.
+  `ios/outline_test.c` tests the ship's outline and runs on a Mac.
 - `ios/upload.sh` uploads a build to App Store Connect for TestFlight.
 
 ## How this was built

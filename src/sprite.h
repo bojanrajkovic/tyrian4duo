@@ -142,6 +142,12 @@ enum { OUTLINE_MASK_WIDTH = 50, OUTLINE_MASK_HEIGHT = 30 };
 void sprite2_mark_mask(Uint8 *mask, int x, int y, Sprite2_array, unsigned int index);
 void sprite2x2_mark_mask(Uint8 *mask, int x, int y, Sprite2_array, unsigned int index);
 
+// Marks every hole in an outline mask's shape, and every gap in the shape that
+// is less than three pixels wide. In a gap that narrow, the lines that
+// blit_mask_outline draws along the two sides would touch or overlap, and fill
+// the gap with solid colour.
+void outline_mask_fill_gaps(Uint8 *mask);
+
 // Draws a line of `color`, one pixel wide, around the shape marked in an
 // outline mask. It draws on each unmarked pixel that touches a marked pixel.
 // (x, y) is the mask's top left corner on the surface. The app reads the mask

@@ -3660,8 +3660,9 @@ void JE_pauseGame(void)
 }
 
 // The opaque pixels of the first player's ship as this tick drew it, and the
-// outline to draw around them. A tick that draws the ship sets `pending`, and
-// the next tick clears it.
+// outline to draw around them. draw_ship_status also marks the ship's holes and
+// narrow gaps. A tick that draws the ship sets `pending`, and the next tick
+// clears it.
 static Uint8 ship_mask[OUTLINE_MASK_WIDTH * OUTLINE_MASK_HEIGHT];
 static struct
 {
@@ -3681,6 +3682,7 @@ void draw_ship_status(void)
 	// reach either value.
 	interp_owner_at(INTERP_PLAYER, 0, UINT16_MAX - 1);
 
+	outline_mask_fill_gaps(ship_mask);
 	blit_mask_outline(VGAScreen, ship_outline.x, ship_outline.y, ship_mask, ship_outline.color);
 
 	// An arcade game keeps the generator's power full, so only a story game

@@ -709,6 +709,59 @@ void sprite2_mark_mask(Uint8 *mask, int x, int y, Sprite2_array sprite2s, unsign
 	}
 }
 
+void outline_mask_fill_gaps(Uint8 *mask)
+{
+	// Slide a square from the mask's top left corner to every position it can
+	// reach without covering a marked pixel. The pixels that the square never
+	// covers are the shape, the holes in the shape, and the shape's narrow gaps.
+	// The square can also move just outside the mask, so (0, 0) in `covered` and
+	// `reached` is SQUARE pixels up and left of the mask's corner.
+	enum { SQUARE = 3, COLUMNS = OUTLINE_MASK_WIDTH + SQUARE + 1, ROWS = OUTLINE_MASK_HEIGHT + SQUARE + 1 };
+
+	bool covered[ROWS + SQUARE][COLUMNS + SQUARE] = { { false } };
+	bool reached[ROWS][COLUMNS] = { { false } };
+	SDL_Point waiting[ROWS * COLUMNS];
+	int count = 0;
+
+	reached[0][0] = true;
+	waiting[count++] = (SDL_Point){ 0, 0 };
+
+	while (count > 0)
+	{
+		const SDL_Point at = waiting[--count];
+
+		for (int i = 0; i < SQUARE * SQUARE; ++i)
+			covered[at.y + i / SQUARE][at.x + i % SQUARE] = true;
+
+		static const SDL_Point steps[] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+		for (unsigned int step = 0; step < COUNTOF(steps); ++step)
+		{
+			const SDL_Point to = { at.x + steps[step].x, at.y + steps[step].y };
+			if (to.x < 0 || to.x >= COLUMNS || to.y < 0 || to.y >= ROWS || reached[to.y][to.x])
+				continue;
+
+			bool fits = true;
+			for (int i = 0; i < SQUARE * SQUARE; ++i)
+			{
+				const int column = to.x - SQUARE + i % SQUARE, row = to.y - SQUARE + i / SQUARE;
+				if (column >= 0 && column < OUTLINE_MASK_WIDTH && row >= 0 && row < OUTLINE_MASK_HEIGHT)
+					fits = fits && mask[row * OUTLINE_MASK_WIDTH + column] == 0;
+			}
+
+			if (fits)
+			{
+				reached[to.y][to.x] = true;
+				waiting[count++] = to;
+			}
+		}
+	}
+
+	for (int row = 0; row < OUTLINE_MASK_HEIGHT; ++row)
+		for (int column = 0; column < OUTLINE_MASK_WIDTH; ++column)
+			if (!covered[row + SQUARE][column + SQUARE])
+				mask[row * OUTLINE_MASK_WIDTH + column] = 1;
+}
+
 void blit_mask_outline(SDL_Surface *surface, int x, int y, const Uint8 *mask, Uint8 color)
 {
 	interp_record(INTERP_OP_MASK_OUTLINE, surface, x, y, mask, 0, 0, color);
