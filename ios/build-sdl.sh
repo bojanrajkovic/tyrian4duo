@@ -8,6 +8,12 @@
 # project links the result instead of SDL's project. The script excludes the
 # Metal shader source because SDL compiles in a prebuilt copy of the shader,
 # and compiling the source needs Xcode's optional Metal Toolchain.
+#
+# SDL_HIDAPI_DISABLED leaves out SDL's code for reading Steam Controllers over
+# Bluetooth. The game doesn't use that code. If an app contains it, App Store
+# Connect warns that the app doesn't explain why it needs Bluetooth. Other
+# controllers still work, because SDL reads them through Apple's Game Controller
+# framework.
 set -eu
 cd "$(dirname "$0")"
 
@@ -16,6 +22,7 @@ build() {  # build <SDL target> <sdk>
 		-target "$1" -configuration Release -sdk "$2" \
 		ARCHS=arm64 IPHONEOS_DEPLOYMENT_TARGET=18.0 TVOS_DEPLOYMENT_TARGET=18.0 \
 		EXCLUDED_SOURCE_FILE_NAMES=SDL_shaders_metal.metal \
+		OTHER_CFLAGS='$(inherited) -DSDL_HIDAPI_DISABLED=1' \
 		SYMROOT="$PWD/build/sdl" OBJROOT="$PWD/build/sdl/obj"
 }
 

@@ -38,7 +38,6 @@ targetTemplates:
       - sdk: AVFoundation.framework
       - sdk: AudioToolbox.framework
       - sdk: CoreAudio.framework
-      - sdk: CoreBluetooth.framework
       - sdk: CoreGraphics.framework
       - sdk: CoreHaptics.framework
       - sdk: Foundation.framework
