@@ -11,15 +11,15 @@
 # Xcode signs the build with a distribution certificate that it creates in
 # the team's Apple developer account.
 #
-# Every upload of the same version needs a higher build number than the last.
-# When App Store Connect already has a build with the same number, Xcode
-# raises the number in the uploaded copy, so CURRENT_PROJECT_VERSION in
-# project.yml can stay unchanged.
+# App Store Connect rejects a build number that it already has, so this script
+# numbers each build with the current UTC time, such as 202612300231. The number
+# overrides CURRENT_PROJECT_VERSION from project.yml for this build only.
 set -eu
 cd "$(dirname "$0")"
 
 archive=build/upload/OpenTyrian2000.xcarchive
 export=build/upload/export
+build_number=$(date -u +%Y%m%d%H%M)
 
 # Regenerates the Xcode project so that it matches project.yml.
 xcodegen --quiet
@@ -28,7 +28,7 @@ rm -rf "$archive" "$export"
 xcodebuild archive -quiet -project OpenTyrian2000.xcodeproj -scheme OpenTyrian2000 \
 	-configuration Release -destination 'generic/platform=iOS' \
 	-archivePath "$archive" -derivedDataPath build/upload/derived \
-	-allowProvisioningUpdates
+	-allowProvisioningUpdates CURRENT_PROJECT_VERSION="$build_number"
 
 # Xcode copies the app with rsync and needs the one that macOS ships. With
 # another rsync first in PATH, such as Homebrew's, the export stops with
@@ -36,3 +36,5 @@ xcodebuild archive -quiet -project OpenTyrian2000.xcodeproj -scheme OpenTyrian20
 PATH="/usr/bin:$PATH" \
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$export" \
 	-exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates
+
+echo "Uploaded build $build_number."

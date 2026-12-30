@@ -12,5 +12,8 @@
 	     submitted to App Review. -->
 	<key>testFlightInternalTestingOnly</key>
 	<true/>
+	<!-- Stops Xcode from replacing the build number that upload.sh sets. -->
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
 </dict>
 </plist>
