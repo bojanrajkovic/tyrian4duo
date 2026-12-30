@@ -34,6 +34,8 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   during a level, without the status panel beside it or the message bar under
   it. The ship and the buttons show what the panel shows, and the game's
   messages appear under the cash.
+- **Lives beside the cash.** In a one-player arcade game, a small ship appears
+  to the right of the cash for each extra life.
 - **Weapons off.** The FIRE button turns the main weapons off and on. With
   them off, you can keep dodging while the generator recharges the shield.
 - **Steer with a stick.** A setting replaces the drag with a stick that

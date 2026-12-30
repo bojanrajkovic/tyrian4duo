@@ -3161,6 +3161,26 @@ void JE_operation(JE_byte slot)
 	wait_noinput(false, true, false);
 }
 
+#ifdef __IPHONEOS__
+// The small ship that JE_inGameDisplays draws beside the cash for each extra
+// life. It's 7 pixels wide and as tall as the cash, and it's based on sprite
+// 285 in spriteSheet9. The data is a sheet with one Sprite2. The sprite's
+// offset comes first, followed by its rows.
+static _Alignas(Uint16) Uint8 life_icon_data[] =
+{
+	0x02, 0x00,
+	0x13, 0x30, 0x08,
+	0x32, 0x30, 0x0b, 0x30, 0x07,
+	0x32, 0x30, 0x0d, 0x30, 0x07,
+	0x10, 0x30, 0x31, 0x30, 0x09, 0x30, 0x11, 0x30, 0x05,
+	0x70, 0x0b, 0x30, 0x30, 0x09, 0x30, 0x30, 0x0b, 0x05,
+	0x70, 0x09, 0x0b, 0x0d, 0x75, 0x0d, 0x0b, 0x09, 0x05,
+	0x70, 0x30, 0x06, 0x09, 0x75, 0x09, 0x06, 0x30, 0x05,
+	0x51, 0x30, 0x30, 0x30, 0x30, 0x30, 0x0f,
+};
+static const Sprite2_array life_icon = { .data = life_icon_data, .size = sizeof(life_icon_data) };
+#endif
+
 void JE_inGameDisplays(void)
 {
 	char stemp[21];
@@ -3191,6 +3211,16 @@ void JE_inGameDisplays(void)
 		// the screen, so draw the message under the cash.
 		if (video_playfield_only && textErase > 0)
 			JE_textShade(VGAScreen, 156 - JE_textWidth(text_window_message, TINY_FONT) / 2, y + 9, text_window_message, 0, 4, FULL_SHADE);
+
+		// In a one-player arcade game, draw a ship to the right of the cash
+		// for each extra life. A player can have at most 10 extra lives, and
+		// 10 ships fit in the playfield.
+		if (onePlayerAction)
+		{
+			const int lives_x = x + JE_textWidth(tempstr, TINY_FONT) + 3;
+			for (int life = 0; life < *player[0].lives - 1; ++life)
+				blit_sprite2(VGAScreen, lives_x + 8 * life, y - 1, life_icon, 1);
+		}
 #endif
 	}
 
@@ -3199,7 +3229,11 @@ void JE_inGameDisplays(void)
 		blit_sprite2x2(VGAScreen, 25, 1, spriteSheet10, special[player[0].items.special].itemgraphic);
 
 	/*Lives Left*/
+#ifdef __IPHONEOS__
+	if (twoPlayerMode && !onePlayerAction)  // both are true in the Galaga mode with a Dragonwing
+#else
 	if (onePlayerAction || twoPlayerMode)
+#endif
 	{
 		for (int temp = 0; temp < (onePlayerAction ? 1 : 2); temp++)
 		{
