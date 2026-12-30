@@ -91,6 +91,12 @@ void JE_drawTextWindow(const char *text)
 	textErase = 100;
 	JE_outText(VGAScreenSeg, 20, 190, text, 0, 4);
 	SDL_strlcpy(text_window_message, text, sizeof(text_window_message));
+
+	// The game data pads item names with spaces. Remove the spaces at the end
+	// of the message, because JE_textWidth would count them when the game
+	// centers it.
+	for (size_t end = strlen(text_window_message); end > 0 && text_window_message[end - 1] == ' '; --end)
+		text_window_message[end - 1] = '\0';
 }
 
 void JE_outCharGlow(JE_word x, JE_word y, const char *s)
