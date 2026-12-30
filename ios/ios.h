@@ -66,6 +66,7 @@ typedef struct
 	bool drag_ended;     // the finger lifted after a drag
 	bool tapped;         // the finger lifted without dragging
 	int x, y;            // the finger's position when it rests or taps
+	bool second_tapped;  // a second finger came down while the first was down
 } IosSwipe;
 
 // Tells the touch code that a Destruct battle has started (`running` is true)

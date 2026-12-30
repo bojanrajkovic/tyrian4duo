@@ -504,6 +504,11 @@ static struct destruct_shot_s   * shotRec;
 static struct destruct_explo_s  * exploRec;
 
 #ifdef __IPHONEOS__
+/* The weapon button brightens when this many ticks are left in the reload.  Some
+ * weapons reload within this many ticks, so the button stays bright while they
+ * reload.  Otherwise it would flicker. */
+enum { ALMOST_READY = 30 };
+
 /* What the player's finger is doing with the selected unit.  The player is
  * always on the right side. */
 static struct
@@ -512,7 +517,7 @@ static struct
 	bool ignored;              /* the selected unit changed while the finger was down, so ignore the finger until it lifts */
 	bool shotWaiting;          /* fire this weapon as soon as it has reloaded */
 	enum de_shot_t shotType;
-	bool heldToFire;           /* the finger was firing while it was down, so lifting it doesn't count as a tap */
+	bool held;                 /* the finger was flying the helicopter or firing the magnet, so lifting the finger doesn't count as a tap */
 	bool jumped;               /* this drag made the jumper jump, so the drag doesn't aim or fire */
 	bool steered;              /* the finger moved the helicopter more recently than the keys did */
 	bool flying;               /* the finger is steering the helicopter to (flyX, flyY) */
@@ -2493,22 +2498,21 @@ static void DE_FlyToFinger(struct destruct_unit_s * unit, const IosSwipe * swipe
 		moves->actions[MOVE_DOWN] = true;
 }
 
-/* Shows the selected unit's weapon on the touch button.  The button also
- * stays bright at the end of a reload.  Otherwise it would flicker for a weapon
- * that reloads quickly.  A shot fired before the reload ends waits until the
- * weapon is ready. */
+/* Shows the selected unit's weapon on the touch button. */
 static void DE_ShowWeapon(void)
 {
 	const struct destruct_player_s * ptrPlayer = &destruct_player[PLAYER_RIGHT];
 	const enum de_shot_t shotType = ptrPlayer->unit[ptrPlayer->unitSelected].shotType;
 
 	if (shotType != SHOT_INVALID)
-		ios_touch_show_weapon(weaponNames[shotType], 191 + shotType, ptrPlayer->shotDelay <= 30);
+		ios_touch_show_weapon(weaponNames[shotType], 191 + shotType, ptrPlayer->shotDelay <= ALMOST_READY);
 }
 
 /* Applies what the player's finger did since the last tick.  A tap on another
  * unit selects it.  Any other tap fires, and lifting the finger after an aiming
- * drag also fires. */
+ * drag also fires.  While one finger flies the helicopter, each tap with a
+ * second finger drops a bomb.  If the weapon is reloading, the shot
+ * waits until the reload ends. */
 static void DE_RunTickGetTouch(void)
 {
 	struct destruct_player_s * ptrPlayer = &destruct_player[PLAYER_RIGHT];
@@ -2517,8 +2521,11 @@ static void DE_RunTickGetTouch(void)
 	if (ptrPlayer->is_cpu == true || ptrPlayer->unitsRemaining == 0)
 		return;
 
-	if (touch.heldToFire)
+	const bool lifted = swipe.tapped || swipe.drag_ended;
+	if (touch.held)
 		swipe.tapped = false;
+	if (lifted)
+		touch.held = false;
 
 	int other = -1; /* the unit under the finger, unless it's the selected one */
 	if (swipe.tapped || swipe.resting)
@@ -2544,18 +2551,26 @@ static void DE_RunTickGetTouch(void)
 
 	struct destruct_unit_s * unit = &ptrPlayer->unit[ptrPlayer->unitSelected];
 	const bool held = swipe.dragging || (swipe.resting && other < 0);
-	bool holdFires = false, aims = true;
+	bool aims = true;
 
 	switch (unit->unitType)
 	{
 	case UNIT_HELI:
-		holdFires = true;
 		aims = false;
+		/* The second finger's tap drops a bomb.  Ignore the first finger's
+		 * lift, so that it doesn't drop another bomb. */
+		if (held || (swipe.second_tapped && !lifted))
+			touch.held = true;
+		/* Ignore a tap early in a long reload.  By the time the reload ended,
+		 * the helicopter could be far from where it was when the player
+		 * tapped. */
+		swipe.tapped = (swipe.tapped || swipe.second_tapped) && ptrPlayer->shotDelay <= ALMOST_READY;
 		DE_FlyToFinger(unit, &swipe, held, &ptrPlayer->moves);
 		break;
 
 	case UNIT_MAGNET:
-		holdFires = true;
+		if (held)
+			touch.held = ptrPlayer->moves.actions[MOVE_FIRE] = true;
 		aim_drag(&unit->angle, &unit->power, -swipe.dx, 0, 1, 5);
 		break;
 
@@ -2586,10 +2601,9 @@ static void DE_RunTickGetTouch(void)
 		touch.shotWaiting = false;
 	touch.shotType = unit->shotType;
 
-	touch.heldToFire = holdFires && held;
-	if (swipe.tapped || (swipe.drag_ended && aims && !holdFires))
+	if (swipe.tapped || (swipe.drag_ended && aims && unit->unitType != UNIT_MAGNET))
 		touch.shotWaiting = true;
-	if (touch.shotWaiting || touch.heldToFire)
+	if (touch.shotWaiting)
 		ptrPlayer->moves.actions[MOVE_FIRE] = true;
 
 	/* DE_ProcessInput subtracts one from the delay and fires at zero, so a

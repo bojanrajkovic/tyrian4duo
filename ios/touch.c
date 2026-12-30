@@ -593,6 +593,10 @@ void ios_touch_event(const SDL_TouchFingerEvent *finger)
 				swipe_y = y;
 				swipe_down_at = SDL_GetTicks();
 			}
+			else
+			{
+				swipe_news.second_tapped = true;
+			}
 		}
 		else if (!dragging)
 		{
