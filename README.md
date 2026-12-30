@@ -60,6 +60,11 @@ The game data isn't in this repository. Tyrian 2000 is freeware. The plain-text
   mouse does on a desktop, and the second tap confirms it.
 - **Hidden game modes still work.** Touch and hold the title screen to open a
   popup, then type one of the original game's codes.
+- **Destruct by touch.** The code `DESTRUCT` opens an artillery minigame
+  against the computer. Drag anywhere to move the crosshair, lift to fire, and
+  tap to fire again with the same aim. Tap a vehicle to switch to it. The
+  helicopter follows your finger and drops bombs while you hold, and the
+  jumper jumps when you swipe up.
 - **You type names in a system popup.** The game opens the popup when you save
   a game or enter a high score.
 

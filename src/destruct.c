@@ -63,6 +63,11 @@
 #include "vga256d.h"
 #include "video.h"
 
+#ifdef __IPHONEOS__
+#include "aim.h"
+#include "ios.h"
+#endif
+
 #include <assert.h>
 
 /*** Defines ***/
@@ -351,6 +356,10 @@ static void JE_pixCool(unsigned int, unsigned int, Uint8);
 
 //player functions
 static void DE_RunTickGetInput(void);
+#ifdef __IPHONEOS__
+static void DE_RunTickGetTouch(void);
+static void DE_ShowWeapon(void);
+#endif
 static void DE_ProcessInput(void);
 static void DE_ResetPlayers(void);
 static void DE_ResetAI(void);
@@ -493,6 +502,23 @@ static struct destruct_player_s destruct_player[MAX_PLAYERS];
 static struct destruct_world_s  world;
 static struct destruct_shot_s   * shotRec;
 static struct destruct_explo_s  * exploRec;
+
+#ifdef __IPHONEOS__
+/* What the player's finger is doing with the selected unit.  The player is
+ * always on the right side. */
+static struct
+{
+	unsigned int unitSelected; /* the unit that the other fields describe */
+	bool ignored;              /* the selected unit changed while the finger was down, so ignore the finger until it lifts */
+	bool shotWaiting;          /* fire this weapon as soon as it has reloaded */
+	enum de_shot_t shotType;
+	bool heldToFire;           /* the finger was firing while it was down, so lifting it doesn't count as a tap */
+	bool jumped;               /* this drag made the jumper jump, so the drag doesn't aim or fire */
+	bool steered;              /* the finger moved the helicopter more recently than the keys did */
+	bool flying;               /* the finger is steering the helicopter to (flyX, flyY) */
+	float flyX, flyY;
+} touch;
+#endif
 
 static const char *const player_names[] =
 {
@@ -725,6 +751,14 @@ static void JE_destructMain(void)
 
 			DE_ResetUnits();
 			DE_ResetLevel();
+#ifdef __IPHONEOS__
+			/* Forget the taps made while the screen was fading. */
+			memset(&touch, 0, sizeof(touch));
+			touch.unitSelected = destruct_player[PLAYER_RIGHT].unitSelected;
+			ios_touch_take_swipe();
+			DE_ShowWeapon();
+			ios_touch_battle(true);
+#endif
 			do
 			{
 				curState = DE_RunTick();
@@ -732,7 +766,21 @@ static void JE_destructMain(void)
 
 			fade_black(25);
 		} while (curState == STATE_RELOAD);
+#ifdef __IPHONEOS__
+		ios_touch_battle(false);
+#endif
 	}
+}
+
+/* Returns whether the player has pressed a key.  In the iOS app a tap counts
+ * too, because the phone has no keyboard. */
+static bool DE_NewPress(void)
+{
+#ifdef __IPHONEOS__
+	return newkey || newmouse;
+#else
+	return newkey;
+#endif
 }
 
 static void JE_introScreen(void)
@@ -744,8 +792,8 @@ static void JE_introScreen(void)
 	JE_showVGA();
 	fade_palette(colors, 15, 0, 255);
 
-	newkey = false;
-	while (!newkey)
+	newkey = newmouse = false;
+	while (!DE_NewPress())
 	{
 		service_SDL_events(false);
 		SDL_Delay(16);
@@ -794,12 +842,23 @@ static enum de_mode_t JE_modeSelect(void)
 		JE_showVGA();
 
 		/* Grab keys */
-		newkey = false;
+		newkey = newmouse = false;
 		do
 		{
 			service_SDL_events(false);
 			SDL_Delay(16);
-		} while (!newkey);
+		} while (!DE_NewPress());
+
+#ifdef __IPHONEOS__
+		/* A tap on a mode starts it. */
+		if (newmouse && lastmouse_y >= 80 && lastmouse_y < 80 + (DESTRUCT_MODES + config.allow_custom) * 12)
+		{
+			mode = (lastmouse_y - 80) / 12;
+			DrawModeSelectMenu(mode);
+			JE_showVGA();
+			break;
+		}
+#endif
 
 		/* See what was pressed */
 		if (keysactive[SDL_SCANCODE_ESCAPE])
@@ -1543,6 +1602,9 @@ static enum de_state_t DE_RunTick(void)
 	}
 
 	DE_RunTickGetInput();
+#ifdef __IPHONEOS__
+	DE_RunTickGetTouch();
+#endif
 	DE_ProcessInput();
 
 	if (endDelay > 0)
@@ -2357,6 +2419,187 @@ static void DE_RunTickGetInput(void)
 		}
 	}
 }
+
+#ifdef __IPHONEOS__
+/* Returns the index of the player's unit nearest to a tap, or -1 if the tap
+ * isn't near one.  Skips satellites, because the player can't select them. */
+static int DE_UnitAtTap(const struct destruct_player_s * ptrPlayer, int x, int y)
+{
+	int nearest = -1;
+	float distance = 14; /* the farthest a tap can be from a unit's center, in pixels; a unit is 12 pixels wide */
+
+	for (unsigned int i = 0; i < config.max_installations; i++)
+	{
+		struct destruct_unit_s * unit = &ptrPlayer->unit[i];
+		if (DE_isValidUnit(unit) == false || unit->shotType == SHOT_INVALID)
+			continue;
+
+		const float d = hypotf((float)unit->unitX + 6 - x, unit->unitY - 6 - y);
+		if (d < distance)
+		{
+			distance = d;
+			nearest = i;
+		}
+	}
+	return nearest;
+}
+
+/* Flies the helicopter to where the finger has dragged it, and makes it hover
+ * once the finger lifts.  It sets the same moves that the keys set.  If the keys
+ * moved the helicopter last, the function leaves the helicopter alone. */
+static void DE_FlyToFinger(struct destruct_unit_s * unit, const IosSwipe * swipe, bool held, struct destruct_moves_s * moves)
+{
+	if (held)
+	{
+		if (touch.flying == false)
+		{
+			touch.steered = touch.flying = true;
+			touch.flyX = unit->unitX;
+			touch.flyY = unit->unitY;
+		}
+		touch.flyX = MIN(MAX(touch.flyX + swipe->dx, 5), 305);
+		touch.flyY = MIN(MAX(touch.flyY + swipe->dy, 24), 199);
+	}
+	else
+	{
+		touch.flying = false;
+		if (moves->actions[MOVE_LEFT] || moves->actions[MOVE_RIGHT] || moves->actions[MOVE_UP] || moves->actions[MOVE_DOWN])
+			touch.steered = false;
+	}
+	if (touch.steered == false)
+		return;
+
+	const float farX = touch.flying ? touch.flyX - unit->unitX : 0;
+	const float farY = touch.flying ? touch.flyY - unit->unitY : 0;
+
+	if (farX >= 1)
+		moves->actions[MOVE_RIGHT] = true;
+	else if (farX <= -1)
+		moves->actions[MOVE_LEFT] = true;
+	else if (unit->lastMove != 0) /* level out, so that bombs fall straight down */
+		unit->lastMove += unit->lastMove > 0 ? -1 : 1;
+
+	if (touch.flying == false && unit->isYInAir == false)
+		return;
+
+	/* Slow down as the helicopter gets close.  MOVE_UP and MOVE_DOWN each
+	 * change its vertical speed by 0.1. */
+	const float wanted = MIN(MAX(farY * 0.1f, -2), 2);
+	if (fabsf(farY) < 0.5f && fabsf(unit->unitYMov) <= 0.1f)
+		unit->unitYMov = 0;
+	else if (unit->unitYMov - wanted > 0.05f)
+		moves->actions[MOVE_UP] = true;
+	else if (wanted - unit->unitYMov > 0.05f && unit->isYInAir == true)
+		moves->actions[MOVE_DOWN] = true;
+}
+
+/* Shows the selected unit's weapon on the touch button.  The button also
+ * stays bright at the end of a reload.  Otherwise it would flicker for a weapon
+ * that reloads quickly.  A shot fired before the reload ends waits until the
+ * weapon is ready. */
+static void DE_ShowWeapon(void)
+{
+	const struct destruct_player_s * ptrPlayer = &destruct_player[PLAYER_RIGHT];
+	const enum de_shot_t shotType = ptrPlayer->unit[ptrPlayer->unitSelected].shotType;
+
+	if (shotType != SHOT_INVALID)
+		ios_touch_show_weapon(weaponNames[shotType], 191 + shotType, ptrPlayer->shotDelay <= 30);
+}
+
+/* Applies what the player's finger did since the last tick.  A tap on another
+ * unit selects it.  Any other tap fires, and lifting the finger after an aiming
+ * drag also fires. */
+static void DE_RunTickGetTouch(void)
+{
+	struct destruct_player_s * ptrPlayer = &destruct_player[PLAYER_RIGHT];
+	IosSwipe swipe = ios_touch_take_swipe();
+
+	if (ptrPlayer->is_cpu == true || ptrPlayer->unitsRemaining == 0)
+		return;
+
+	if (touch.heldToFire)
+		swipe.tapped = false;
+
+	int other = -1; /* the unit under the finger, unless it's the selected one */
+	if (swipe.tapped || swipe.resting)
+		other = DE_UnitAtTap(ptrPlayer, swipe.x, swipe.y);
+	if (other == (int)ptrPlayer->unitSelected)
+		other = -1;
+	if (swipe.tapped && other >= 0 && !touch.ignored)
+		ptrPlayer->unitSelected = other;
+
+	const bool down = swipe.dragging || swipe.resting;
+	if (touch.unitSelected != ptrPlayer->unitSelected)
+	{
+		memset(&touch, 0, sizeof(touch));
+		touch.unitSelected = ptrPlayer->unitSelected;
+		touch.ignored = down;
+		memset(&swipe, 0, sizeof(swipe));
+	}
+	else if (touch.ignored)
+	{
+		touch.ignored = down;
+		memset(&swipe, 0, sizeof(swipe));
+	}
+
+	struct destruct_unit_s * unit = &ptrPlayer->unit[ptrPlayer->unitSelected];
+	const bool held = swipe.dragging || (swipe.resting && other < 0);
+	bool holdFires = false, aims = true;
+
+	switch (unit->unitType)
+	{
+	case UNIT_HELI:
+		holdFires = true;
+		aims = false;
+		DE_FlyToFinger(unit, &swipe, held, &ptrPlayer->moves);
+		break;
+
+	case UNIT_MAGNET:
+		holdFires = true;
+		aim_drag(&unit->angle, &unit->power, -swipe.dx, 0, 1, 5);
+		break;
+
+	case UNIT_JUMPER:
+		if (swipe.drag_began_up)
+		{
+			touch.jumped = true;
+			if (unit->isYInAir == false)
+				ptrPlayer->moves.actions[MOVE_UP] = true;
+		}
+		aims = !touch.jumped;
+		if (aims)
+			aim_drag(&unit->angle, &unit->power, -swipe.dx, 0, 1, 5);
+		if (swipe.drag_ended)
+			touch.jumped = false;
+		break;
+
+	case UNIT_LASER: /* its power is fixed */
+		aim_drag(&unit->angle, &unit->power, -swipe.dx, -swipe.dy, unit->power, unit->power);
+		break;
+
+	default:
+		aim_drag(&unit->angle, &unit->power, -swipe.dx, -swipe.dy, 1, 5);
+	}
+
+	/* Cancel the waiting shot when the weapon or the aim changes. */
+	if (touch.shotType != unit->shotType || (swipe.dragging && aims))
+		touch.shotWaiting = false;
+	touch.shotType = unit->shotType;
+
+	touch.heldToFire = holdFires && held;
+	if (swipe.tapped || (swipe.drag_ended && aims && !holdFires))
+		touch.shotWaiting = true;
+	if (touch.shotWaiting || touch.heldToFire)
+		ptrPlayer->moves.actions[MOVE_FIRE] = true;
+
+	/* DE_ProcessInput subtracts one from the delay and fires at zero, so a
+	 * waiting shot fires on this tick. */
+	if (ptrPlayer->shotDelay <= 1)
+		touch.shotWaiting = false;
+
+	DE_ShowWeapon();
+}
+#endif
 
 static void DE_ProcessInput(void)
 {
